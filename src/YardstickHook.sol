@@ -1,0 +1,378 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.26;
+
+import {BaseHook} from "@openzeppelin/uniswap-hooks/src/base/BaseHook.sol";
+import {CurrencySettler} from "@openzeppelin/uniswap-hooks/src/utils/CurrencySettler.sol";
+import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+
+import {ERC6909} from "@uniswap/v4-core/src/ERC6909.sol";
+import {Hooks} from "@uniswap/v4-core/src/libraries/Hooks.sol";
+import {IPoolManager, ModifyLiquidityParams} from "@uniswap/v4-core/src/interfaces/IPoolManager.sol";
+import {IUnlockCallback} from "@uniswap/v4-core/src/interfaces/callback/IUnlockCallback.sol";
+import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
+import {PoolId, PoolIdLibrary} from "@uniswap/v4-core/src/types/PoolId.sol";
+import {Currency} from "@uniswap/v4-core/src/types/Currency.sol";
+import {BalanceDelta} from "@uniswap/v4-core/src/types/BalanceDelta.sol";
+import {StateLibrary} from "@uniswap/v4-core/src/libraries/StateLibrary.sol";
+import {TickMath} from "@uniswap/v4-core/src/libraries/TickMath.sol";
+import {FullMath} from "@uniswap/v4-core/src/libraries/FullMath.sol";
+import {LiquidityAmounts} from "@uniswap/v4-periphery/src/libraries/LiquidityAmounts.sol";
+
+import {PositionMath} from "./libraries/PositionMath.sol";
+
+/// @title YardstickHook
+/// @notice Curator-managed liquidity vaults on a Uniswap v4 pool, each measured against a passive benchmark.
+/// @dev All vault liquidity is owned by this hook, one position per vault (salt = vault id). Each vault also
+///      keeps a permanent dust position at its benchmark range so that range's fee-growth accounting stays
+///      accurate even when nobody else provides liquidity there. Shares are ERC-6909 tokens with id = vault id.
+///      Vault balances are tracked internally, so tokens sent directly to the hook cannot inflate share prices.
+contract YardstickHook is BaseHook, ERC6909, IUnlockCallback, ReentrancyGuard {
+    using PoolIdLibrary for PoolKey;
+    using StateLibrary for IPoolManager;
+    using CurrencySettler for Currency;
+    using SafeERC20 for IERC20;
+
+    /// @notice Liquidity kept forever at each vault's benchmark range.
+    uint128 public constant DUST_LIQUIDITY = 1e9;
+    /// @notice Shares locked on the first deposit to block share-price inflation attacks.
+    uint256 public constant MIN_SHARES = 1e3;
+    address internal constant DEAD = 0x000000000000000000000000000000000000dEaD;
+
+    struct Vault {
+        PoolKey key;
+        address curator;
+        int24 tickLower;
+        int24 tickUpper;
+        int24 benchLower;
+        int24 benchUpper;
+        uint128 liquidity;
+        uint256 idle0;
+        uint256 idle1;
+        uint256 totalSupply;
+        uint256 benchFeeGrowth0StartX128;
+        uint256 benchFeeGrowth1StartX128;
+        uint64 createdAt;
+    }
+
+    enum Action {
+        CREATE,
+        DEPOSIT,
+        WITHDRAW
+    }
+
+    mapping(uint256 vaultId => Vault) internal _vaults;
+    uint256 public vaultCount;
+    mapping(PoolId => bool) public isYardstickPool;
+
+    event VaultCreated(uint256 indexed vaultId, PoolId indexed poolId, address indexed curator, int24 tickLower, int24 tickUpper);
+    event Deposit(uint256 indexed vaultId, address indexed owner, uint256 shares, uint256 amount0, uint256 amount1);
+    event Withdraw(uint256 indexed vaultId, address indexed owner, address to, uint256 shares, uint256 amount0, uint256 amount1);
+
+    error PoolNotYardstick();
+    error NativeCurrencyUnsupported();
+    error InvalidRange();
+    error RangeNotCentered();
+    error UnknownVault();
+    error ZeroShares();
+    error InsufficientShares();
+    error Slippage();
+    error IdleShortfall();
+
+    constructor(IPoolManager _poolManager) BaseHook(_poolManager) {}
+
+    function getHookPermissions() public pure override returns (Hooks.Permissions memory p) {
+        p.afterInitialize = true;
+    }
+
+    function _afterInitialize(address, PoolKey calldata key, uint160, int24) internal override returns (bytes4) {
+        isYardstickPool[key.toId()] = true;
+        return this.afterInitialize.selector;
+    }
+
+    // ------------------------------------------------------------------
+    // Vault lifecycle
+    // ------------------------------------------------------------------
+
+    /// @notice Create a curator vault. Its starting range also becomes its fixed benchmark range.
+    /// @dev The range must contain the current tick, roughly centered, so a curator cannot pick a benchmark that is
+    ///      already set up to fail. The caller pays for the tiny dust position.
+    function createVault(PoolKey calldata key, int24 tickLower, int24 tickUpper)
+        external
+        nonReentrant
+        returns (uint256 vaultId)
+    {
+        PoolId poolId = key.toId();
+        if (address(key.hooks) != address(this) || !isYardstickPool[poolId]) revert PoolNotYardstick();
+        if (key.currency0.isAddressZero()) revert NativeCurrencyUnsupported();
+        if (
+            tickLower >= tickUpper || tickLower < TickMath.minUsableTick(key.tickSpacing)
+                || tickUpper > TickMath.maxUsableTick(key.tickSpacing) || tickLower % key.tickSpacing != 0
+                || tickUpper % key.tickSpacing != 0
+        ) revert InvalidRange();
+
+        (uint160 sqrtPriceX96, int24 tick,,) = poolManager.getSlot0(poolId);
+        if (tick < tickLower || tick >= tickUpper) revert RangeNotCentered();
+        int24 width = tickUpper - tickLower;
+        int24 mid = tickLower + width / 2;
+        int24 offset = tick > mid ? tick - mid : mid - tick;
+        if (offset > width / 4) revert RangeNotCentered();
+
+        vaultId = ++vaultCount;
+        Vault storage v = _vaults[vaultId];
+        v.key = key;
+        v.curator = msg.sender;
+        v.tickLower = tickLower;
+        v.tickUpper = tickUpper;
+        v.benchLower = tickLower;
+        v.benchUpper = tickUpper;
+        v.createdAt = uint64(block.timestamp);
+
+        (uint256 dust0, uint256 dust1) =
+            PositionMath.amountsForLiquidity(sqrtPriceX96, tickLower, tickUpper, DUST_LIQUIDITY, true);
+        _pull(v, msg.sender, dust0 + 1, dust1 + 1);
+
+        poolManager.unlock(abi.encode(Action.CREATE, vaultId, bytes("")));
+
+        // Snapshot only after the dust exists: an uninitialized tick has no meaningful fee-growth-outside value.
+        (v.benchFeeGrowth0StartX128, v.benchFeeGrowth1StartX128) =
+            poolManager.getFeeGrowthInside(poolId, tickLower, tickUpper);
+
+        emit VaultCreated(vaultId, poolId, msg.sender, tickLower, tickUpper);
+    }
+
+    /// @notice Deposit tokens into a vault for shares. Later deposits must match the vault's current token mix.
+    /// @dev Deposits are proportional to vault holdings (not priced by an oracle), so moving the pool price before
+    ///      depositing does not change the value per share.
+    function deposit(uint256 vaultId, uint256 amount0Max, uint256 amount1Max, uint256 minShares, address to)
+        external
+        nonReentrant
+        returns (uint256 shares, uint256 amount0, uint256 amount1)
+    {
+        Vault storage v = _vault(vaultId);
+        uint256 supply = v.totalSupply;
+
+        if (supply == 0) {
+            (uint160 sqrtPriceX96,,,) = poolManager.getSlot0(v.key.toId());
+            uint128 liquidity = LiquidityAmounts.getLiquidityForAmounts(
+                sqrtPriceX96,
+                TickMath.getSqrtPriceAtTick(v.tickLower),
+                TickMath.getSqrtPriceAtTick(v.tickUpper),
+                amount0Max,
+                amount1Max
+            );
+            if (liquidity <= MIN_SHARES) revert ZeroShares();
+            (amount0, amount1) = PositionMath.amountsForLiquidity(sqrtPriceX96, v.tickLower, v.tickUpper, liquidity, true);
+            if (amount0 > amount0Max || amount1 > amount1Max) revert Slippage();
+            shares = liquidity - MIN_SHARES;
+            _mintShares(v, vaultId, DEAD, MIN_SHARES);
+        } else {
+            (uint256 total0, uint256 total1) = vaultTotals(vaultId);
+            shares = type(uint256).max;
+            if (total0 > 0) shares = FullMath.mulDiv(amount0Max, supply, total0);
+            if (total1 > 0) {
+                uint256 s1 = FullMath.mulDiv(amount1Max, supply, total1);
+                if (s1 < shares) shares = s1;
+            }
+            if (shares == 0 || shares == type(uint256).max) revert ZeroShares();
+            amount0 = FullMath.mulDivRoundingUp(total0, shares, supply);
+            amount1 = FullMath.mulDivRoundingUp(total1, shares, supply);
+        }
+        if (shares < minShares) revert Slippage();
+
+        _pull(v, msg.sender, amount0, amount1);
+        poolManager.unlock(abi.encode(Action.DEPOSIT, vaultId, bytes("")));
+        _mintShares(v, vaultId, to, shares);
+
+        emit Deposit(vaultId, to, shares, amount0, amount1);
+    }
+
+    /// @notice Burn shares for a pro-rata slice of the vault's position, collected fees and idle balances.
+    function withdraw(uint256 vaultId, uint256 shares, uint256 amount0Min, uint256 amount1Min, address to)
+        external
+        nonReentrant
+        returns (uint256 amount0, uint256 amount1)
+    {
+        Vault storage v = _vault(vaultId);
+        if (shares == 0) revert ZeroShares();
+        if (balanceOf[msg.sender][vaultId] < shares) revert InsufficientShares();
+
+        bytes memory result =
+            poolManager.unlock(abi.encode(Action.WITHDRAW, vaultId, abi.encode(shares, v.totalSupply)));
+        (amount0, amount1) = abi.decode(result, (uint256, uint256));
+        if (amount0 < amount0Min || amount1 < amount1Min) revert Slippage();
+
+        _burn(msg.sender, vaultId, shares);
+        v.totalSupply -= shares;
+        v.idle0 -= amount0;
+        v.idle1 -= amount1;
+        if (amount0 > 0) IERC20(Currency.unwrap(v.key.currency0)).safeTransfer(to, amount0);
+        if (amount1 > 0) IERC20(Currency.unwrap(v.key.currency1)).safeTransfer(to, amount1);
+
+        emit Withdraw(vaultId, msg.sender, to, shares, amount0, amount1);
+    }
+
+    // ------------------------------------------------------------------
+    // Unlock callback
+    // ------------------------------------------------------------------
+
+    function unlockCallback(bytes calldata data) external onlyPoolManager returns (bytes memory) {
+        (Action action, uint256 vaultId, bytes memory params) = abi.decode(data, (Action, uint256, bytes));
+        Vault storage v = _vaults[vaultId];
+
+        if (action == Action.CREATE) {
+            _modify(v, v.benchLower, v.benchUpper, _dustSalt(vaultId), int256(uint256(DUST_LIQUIDITY)));
+            return "";
+        }
+
+        _collectFees(v, vaultId);
+
+        if (action == Action.DEPOSIT) {
+            _deployIdle(v, vaultId);
+            return "";
+        }
+
+        // WITHDRAW: the user's slice of idle balances (now including all collected fees) plus their liquidity.
+        (uint256 shares, uint256 supply) = abi.decode(params, (uint256, uint256));
+        uint256 out0 = FullMath.mulDiv(v.idle0, shares, supply);
+        uint256 out1 = FullMath.mulDiv(v.idle1, shares, supply);
+        uint128 liquidityOut = uint128(FullMath.mulDiv(v.liquidity, shares, supply));
+        if (liquidityOut > 0) {
+            uint256 before0 = v.idle0;
+            uint256 before1 = v.idle1;
+            _modify(v, v.tickLower, v.tickUpper, _vaultSalt(vaultId), -int256(uint256(liquidityOut)));
+            v.liquidity -= liquidityOut;
+            out0 += v.idle0 - before0;
+            out1 += v.idle1 - before1;
+        }
+        return abi.encode(out0, out1);
+    }
+
+    // ------------------------------------------------------------------
+    // Views
+    // ------------------------------------------------------------------
+
+    function getVault(uint256 vaultId) external view returns (Vault memory) {
+        return _vaults[vaultId];
+    }
+
+    /// @notice Everything the vault owns at the current pool price: position principal, uncollected fees, idle.
+    function vaultTotals(uint256 vaultId) public view returns (uint256 total0, uint256 total1) {
+        Vault storage v = _vaults[vaultId];
+        PoolId poolId = v.key.toId();
+        total0 = v.idle0;
+        total1 = v.idle1;
+        if (v.liquidity == 0) return (total0, total1);
+
+        (uint160 sqrtPriceX96,,,) = poolManager.getSlot0(poolId);
+        (uint256 p0, uint256 p1) =
+            PositionMath.amountsForLiquidity(sqrtPriceX96, v.tickLower, v.tickUpper, v.liquidity, false);
+        (uint256 f0, uint256 f1) = _uncollectedFees(v, poolId, vaultId);
+        total0 += p0 + f0;
+        total1 += p1 + f1;
+    }
+
+    function dustLiquidity(uint256 vaultId) external view returns (uint128) {
+        Vault storage v = _vaults[vaultId];
+        return poolManager.getPositionLiquidity(
+            v.key.toId(), _positionKey(v.benchLower, v.benchUpper, _dustSalt(vaultId))
+        );
+    }
+
+    // ------------------------------------------------------------------
+    // Internals
+    // ------------------------------------------------------------------
+
+    function _vault(uint256 vaultId) internal view returns (Vault storage v) {
+        v = _vaults[vaultId];
+        if (v.curator == address(0)) revert UnknownVault();
+    }
+
+    function _vaultSalt(uint256 vaultId) internal pure returns (bytes32) {
+        return bytes32(vaultId);
+    }
+
+    function _dustSalt(uint256 vaultId) internal pure returns (bytes32) {
+        return keccak256(abi.encode("yardstick.dust", vaultId));
+    }
+
+    function _positionKey(int24 tickLower, int24 tickUpper, bytes32 salt) internal view returns (bytes32) {
+        return keccak256(abi.encodePacked(address(this), tickLower, tickUpper, salt));
+    }
+
+    function _mintShares(Vault storage v, uint256 vaultId, address to, uint256 shares) internal {
+        _mint(to, vaultId, shares);
+        v.totalSupply += shares;
+    }
+
+    function _pull(Vault storage v, address from, uint256 amount0, uint256 amount1) internal {
+        if (amount0 > 0) IERC20(Currency.unwrap(v.key.currency0)).safeTransferFrom(from, address(this), amount0);
+        if (amount1 > 0) IERC20(Currency.unwrap(v.key.currency1)).safeTransferFrom(from, address(this), amount1);
+        v.idle0 += amount0;
+        v.idle1 += amount1;
+    }
+
+    function _uncollectedFees(Vault storage v, PoolId poolId, uint256 vaultId)
+        internal
+        view
+        returns (uint256 fees0, uint256 fees1)
+    {
+        (uint128 liquidity, uint256 last0, uint256 last1) =
+            poolManager.getPositionInfo(poolId, address(this), v.tickLower, v.tickUpper, _vaultSalt(vaultId));
+        if (liquidity == 0) return (0, 0);
+        (uint256 now0, uint256 now1) = poolManager.getFeeGrowthInside(poolId, v.tickLower, v.tickUpper);
+        fees0 = PositionMath.feesEarned(now0, last0, liquidity);
+        fees1 = PositionMath.feesEarned(now1, last1, liquidity);
+    }
+
+    /// @dev Pokes the vault position (zero liquidity change) so all accrued fees move into idle balances.
+    function _collectFees(Vault storage v, uint256 vaultId) internal {
+        if (v.liquidity == 0) return;
+        _modify(v, v.tickLower, v.tickUpper, _vaultSalt(vaultId), 0);
+    }
+
+    /// @dev Adds as much liquidity as the idle balances allow at the current price.
+    function _deployIdle(Vault storage v, uint256 vaultId) internal {
+        (uint160 sqrtPriceX96,,,) = poolManager.getSlot0(v.key.toId());
+        // Leave 1 wei of headroom per token: liquidity rounds down, but the pool rounds owed amounts up.
+        uint128 liquidity = LiquidityAmounts.getLiquidityForAmounts(
+            sqrtPriceX96,
+            TickMath.getSqrtPriceAtTick(v.tickLower),
+            TickMath.getSqrtPriceAtTick(v.tickUpper),
+            v.idle0 > 1 ? v.idle0 - 1 : 0,
+            v.idle1 > 1 ? v.idle1 - 1 : 0
+        );
+        if (liquidity == 0) return;
+        _modify(v, v.tickLower, v.tickUpper, _vaultSalt(vaultId), int256(uint256(liquidity)));
+        v.liquidity += liquidity;
+    }
+
+    /// @dev Changes a hook-owned position and settles the result against the vault's idle balances.
+    function _modify(Vault storage v, int24 tickLower, int24 tickUpper, bytes32 salt, int256 liquidityDelta) internal {
+        (BalanceDelta delta,) = poolManager.modifyLiquidity(
+            v.key,
+            ModifyLiquidityParams({
+                tickLower: tickLower, tickUpper: tickUpper, liquidityDelta: liquidityDelta, salt: salt
+            }),
+            ""
+        );
+        v.idle0 = _settle(v.key.currency0, delta.amount0(), v.idle0);
+        v.idle1 = _settle(v.key.currency1, delta.amount1(), v.idle1);
+    }
+
+    function _settle(Currency currency, int128 amount, uint256 idle) internal returns (uint256) {
+        if (amount < 0) {
+            uint256 owed = uint256(uint128(-amount));
+            if (owed > idle) revert IdleShortfall();
+            currency.settle(poolManager, address(this), owed, false);
+            return idle - owed;
+        }
+        if (amount > 0) {
+            uint256 received = uint256(uint128(amount));
+            currency.take(poolManager, address(this), received, false);
+            return idle + received;
+        }
+        return idle;
+    }
+}

@@ -1,0 +1,105 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.26;
+
+import {MockERC20} from "solmate/src/test/utils/mocks/MockERC20.sol";
+
+import {IHooks} from "@uniswap/v4-core/src/interfaces/IHooks.sol";
+import {Hooks} from "@uniswap/v4-core/src/libraries/Hooks.sol";
+import {TickMath} from "@uniswap/v4-core/src/libraries/TickMath.sol";
+import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
+import {PoolId, PoolIdLibrary} from "@uniswap/v4-core/src/types/PoolId.sol";
+import {Currency} from "@uniswap/v4-core/src/types/Currency.sol";
+import {Constants} from "@uniswap/v4-core/test/utils/Constants.sol";
+import {IPositionManager} from "@uniswap/v4-periphery/src/interfaces/IPositionManager.sol";
+
+import {EasyPosm} from "./utils/libraries/EasyPosm.sol";
+import {BaseTest} from "./utils/BaseTest.sol";
+
+import {YardstickHook} from "../src/YardstickHook.sol";
+
+/// @notice Shared setup: a Yardstick pool at price 1:1 with deep full-range liquidity from a third party.
+abstract contract YardstickBase is BaseTest {
+    using EasyPosm for IPositionManager;
+    using PoolIdLibrary for PoolKey;
+
+    Currency currency0;
+    Currency currency1;
+    PoolKey poolKey;
+    PoolId poolId;
+    YardstickHook hook;
+
+    address curator = makeAddr("curator");
+    address alice = makeAddr("alice");
+    address bob = makeAddr("bob");
+
+    int24 constant TICK_SPACING = 60;
+    int24 constant RANGE_LOWER = -600;
+    int24 constant RANGE_UPPER = 600;
+
+    function setUp() public virtual {
+        deployArtifactsAndLabel();
+        (currency0, currency1) = deployCurrencyPair();
+
+        address flags = address(uint160(Hooks.AFTER_INITIALIZE_FLAG) ^ (0x4444 << 144));
+        deployCodeTo("YardstickHook.sol:YardstickHook", abi.encode(poolManager), flags);
+        hook = YardstickHook(flags);
+        vm.label(address(hook), "YardstickHook");
+
+        poolKey = PoolKey(currency0, currency1, 3000, TICK_SPACING, IHooks(hook));
+        poolId = poolKey.toId();
+        poolManager.initialize(poolKey, Constants.SQRT_PRICE_1_1);
+
+        // Third-party full-range liquidity so swaps have depth.
+        positionManager.mint(
+            poolKey,
+            TickMath.minUsableTick(TICK_SPACING),
+            TickMath.maxUsableTick(TICK_SPACING),
+            1_000e18,
+            type(uint256).max,
+            type(uint256).max,
+            address(this),
+            block.timestamp,
+            Constants.ZERO_BYTES
+        );
+
+        address[3] memory users = [curator, alice, bob];
+        for (uint256 i; i < users.length; ++i) {
+            _fund(users[i], 1_000_000e18);
+        }
+    }
+
+    function _fund(address user, uint256 amount) internal {
+        MockERC20(Currency.unwrap(currency0)).mint(user, amount);
+        MockERC20(Currency.unwrap(currency1)).mint(user, amount);
+        vm.startPrank(user);
+        MockERC20(Currency.unwrap(currency0)).approve(address(hook), type(uint256).max);
+        MockERC20(Currency.unwrap(currency1)).approve(address(hook), type(uint256).max);
+        vm.stopPrank();
+    }
+
+    function _createVault() internal returns (uint256 vaultId) {
+        vm.prank(curator);
+        vaultId = hook.createVault(poolKey, RANGE_LOWER, RANGE_UPPER);
+    }
+
+    function _deposit(address user, uint256 vaultId, uint256 amount) internal returns (uint256 shares) {
+        vm.prank(user);
+        (shares,,) = hook.deposit(vaultId, amount, amount, 0, user);
+    }
+
+    function _swap(bool zeroForOne, uint256 amountIn) internal {
+        swapRouter.swapExactTokensForTokens({
+            amountIn: amountIn,
+            amountOutMin: 0,
+            zeroForOne: zeroForOne,
+            poolKey: poolKey,
+            hookData: Constants.ZERO_BYTES,
+            receiver: address(this),
+            deadline: block.timestamp + 1
+        });
+    }
+
+    function _balances(address user) internal view returns (uint256, uint256) {
+        return (currency0.balanceOf(user), currency1.balanceOf(user));
+    }
+}
