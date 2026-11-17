@@ -46,6 +46,10 @@ contract YardstickHook is BaseHook, ERC6909, IUnlockCallback, ReentrancyGuard, T
     /// @notice Highest performance fee a curator may set, in basis points.
     uint16 public constant MAX_PERFORMANCE_FEE_BPS = 5_000;
     uint256 internal constant ONE = 1e18;
+    /// @notice Minimum time between curator rebalances.
+    uint32 public constant REBALANCE_COOLDOWN = 1 hours;
+    /// @notice Largest allowed gap between spot and TWAP ticks when rebalancing (~2%).
+    int24 public constant MAX_TWAP_DEVIATION = 200;
 
     /// @notice Minimum time between performance settlements.
     uint32 public immutable epochLength;
@@ -72,6 +76,7 @@ contract YardstickHook is BaseHook, ERC6909, IUnlockCallback, ReentrancyGuard, T
         uint256 navPerShareStart; // token1 value per 1e18 shares
         uint256 benchValueStart; // token1 value of the benchmark position
         uint256 highWaterMark; // highest post-fee alpha, 1e18 = matched the benchmark
+        uint64 lastRebalanced;
     }
 
     /// @notice Snapshot of a vault's performance against its benchmark.
@@ -87,7 +92,8 @@ contract YardstickHook is BaseHook, ERC6909, IUnlockCallback, ReentrancyGuard, T
     enum Action {
         CREATE,
         DEPOSIT,
-        WITHDRAW
+        WITHDRAW,
+        REBALANCE
     }
 
     mapping(uint256 vaultId => Vault) internal _vaults;
@@ -96,6 +102,7 @@ contract YardstickHook is BaseHook, ERC6909, IUnlockCallback, ReentrancyGuard, T
 
     event VaultCreated(uint256 indexed vaultId, PoolId indexed poolId, address indexed curator, int24 tickLower, int24 tickUpper);
     event Deposit(uint256 indexed vaultId, address indexed owner, uint256 shares, uint256 amount0, uint256 amount1);
+    event Rebalanced(uint256 indexed vaultId, int24 tickLower, int24 tickUpper, uint128 liquidity);
     event Settled(uint256 indexed vaultId, uint256 alpha, uint256 vaultIndex, uint256 benchIndex, uint256 feeShares);
     event Withdraw(uint256 indexed vaultId, address indexed owner, address to, uint256 shares, uint256 amount0, uint256 amount1);
 
@@ -111,6 +118,9 @@ contract YardstickHook is BaseHook, ERC6909, IUnlockCallback, ReentrancyGuard, T
     error FeeTooHigh();
     error EpochNotOver();
     error NoDeposits();
+    error NotCurator();
+    error RebalanceCooldown();
+    error PriceDeviation();
 
     constructor(IPoolManager _poolManager, uint32 _epochLength, uint32 _twapWindow) BaseHook(_poolManager) {
         epochLength = _epochLength;
@@ -156,11 +166,7 @@ contract YardstickHook is BaseHook, ERC6909, IUnlockCallback, ReentrancyGuard, T
         PoolId poolId = key.toId();
         if (address(key.hooks) != address(this) || !isYardstickPool[poolId]) revert PoolNotYardstick();
         if (key.currency0.isAddressZero()) revert NativeCurrencyUnsupported();
-        if (
-            tickLower >= tickUpper || tickLower < TickMath.minUsableTick(key.tickSpacing)
-                || tickUpper > TickMath.maxUsableTick(key.tickSpacing) || tickLower % key.tickSpacing != 0
-                || tickUpper % key.tickSpacing != 0
-        ) revert InvalidRange();
+        _validateRange(key.tickSpacing, tickLower, tickUpper);
         if (performanceFeeBps > MAX_PERFORMANCE_FEE_BPS) revert FeeTooHigh();
 
         (uint160 sqrtPriceX96,,,) = poolManager.getSlot0(poolId);
@@ -268,6 +274,40 @@ contract YardstickHook is BaseHook, ERC6909, IUnlockCallback, ReentrancyGuard, T
         emit Withdraw(vaultId, msg.sender, to, shares, amount0, amount1);
     }
 
+    /// @notice Move the vault's liquidity to a new range. Only the curator, at most once per cooldown.
+    /// @dev The new range must contain the TWAP tick, and spot must be within MAX_TWAP_DEVIATION of it, so a curator
+    ///      cannot push the price, rebalance at a bad rate and push it back. The benchmark range never moves.
+    ///      An optional exact-input swap (sized offchain) converts idle tokens toward the new range's ratio. It is
+    ///      price-limited to the same TWAP band, so it can never move the pool more than MAX_TWAP_DEVIATION.
+    /// @param zeroForOne Swap direction for the optional rebalancing swap.
+    /// @param swapAmountIn Exact input amount for the swap, 0 for none.
+    function rebalance(uint256 vaultId, int24 tickLower, int24 tickUpper, bool zeroForOne, uint256 swapAmountIn)
+        external
+        nonReentrant
+    {
+        Vault storage v = _vault(vaultId);
+        if (msg.sender != v.curator) revert NotCurator();
+        if (v.lastRebalanced != 0 && block.timestamp < uint256(v.lastRebalanced) + REBALANCE_COOLDOWN) {
+            revert RebalanceCooldown();
+        }
+        _validateRange(v.key.tickSpacing, tickLower, tickUpper);
+
+        PoolId poolId = v.key.toId();
+        int24 mark = _markTick(poolId);
+        (, int24 spot,,) = poolManager.getSlot0(poolId);
+        if (spot > mark + MAX_TWAP_DEVIATION || spot < mark - MAX_TWAP_DEVIATION) revert PriceDeviation();
+        if (mark < tickLower || mark >= tickUpper) revert InvalidRange();
+
+        poolManager.unlock(
+            abi.encode(
+                Action.REBALANCE, vaultId, abi.encode(tickLower, tickUpper, mark, zeroForOne, swapAmountIn)
+            )
+        );
+        v.lastRebalanced = uint64(block.timestamp);
+
+        emit Rebalanced(vaultId, tickLower, tickUpper, v.liquidity);
+    }
+
     // ------------------------------------------------------------------
     // Performance
     // ------------------------------------------------------------------
@@ -371,6 +411,19 @@ contract YardstickHook is BaseHook, ERC6909, IUnlockCallback, ReentrancyGuard, T
             return "";
         }
 
+        if (action == Action.REBALANCE) {
+            if (v.liquidity > 0) {
+                _modify(v, v.tickLower, v.tickUpper, _vaultSalt(vaultId), -int256(uint256(v.liquidity)));
+                v.liquidity = 0;
+            }
+            (int24 newLower, int24 newUpper, int24 mark, bool zeroForOne, uint256 swapAmountIn) =
+                abi.decode(params, (int24, int24, int24, bool, uint256));
+            if (swapAmountIn > 0) _rebalanceSwap(v, mark, zeroForOne, swapAmountIn);
+            (v.tickLower, v.tickUpper) = (newLower, newUpper);
+            _deployIdle(v, vaultId);
+            return "";
+        }
+
         // WITHDRAW: the user's slice of idle balances (now including all collected fees) plus their liquidity.
         (uint256 shares, uint256 supply) = abi.decode(params, (uint256, uint256));
         uint256 out0 = FullMath.mulDiv(v.idle0, shares, supply);
@@ -428,6 +481,14 @@ contract YardstickHook is BaseHook, ERC6909, IUnlockCallback, ReentrancyGuard, T
     // Internals
     // ------------------------------------------------------------------
 
+    function _validateRange(int24 tickSpacing, int24 tickLower, int24 tickUpper) internal pure {
+        if (
+            tickLower >= tickUpper || tickLower < TickMath.minUsableTick(tickSpacing)
+                || tickUpper > TickMath.maxUsableTick(tickSpacing) || tickLower % tickSpacing != 0
+                || tickUpper % tickSpacing != 0
+        ) revert InvalidRange();
+    }
+
     function _vault(uint256 vaultId) internal view returns (Vault storage v) {
         v = _vaults[vaultId];
         if (v.curator == address(0)) revert UnknownVault();
@@ -474,6 +535,22 @@ contract YardstickHook is BaseHook, ERC6909, IUnlockCallback, ReentrancyGuard, T
     function _collectFees(Vault storage v, uint256 vaultId) internal {
         if (v.liquidity == 0) return;
         _modify(v, v.tickLower, v.tickUpper, _vaultSalt(vaultId), 0);
+    }
+
+    /// @dev Swaps vault idle balances through the pool, never past the TWAP band. The hook's own swaps skip its
+    ///      beforeSwap callback, so the oracle observation is written here first.
+    function _rebalanceSwap(Vault storage v, int24 mark, bool zeroForOne, uint256 amountIn) internal {
+        PoolId poolId = v.key.toId();
+        (, int24 tick,,) = poolManager.getSlot0(poolId);
+        _oracleWrite(poolId, tick);
+        uint160 limit = TickMath.getSqrtPriceAtTick(zeroForOne ? mark - MAX_TWAP_DEVIATION : mark + MAX_TWAP_DEVIATION);
+        BalanceDelta delta = poolManager.swap(
+            v.key,
+            SwapParams({zeroForOne: zeroForOne, amountSpecified: -int256(amountIn), sqrtPriceLimitX96: limit}),
+            ""
+        );
+        v.idle0 = _settle(v.key.currency0, delta.amount0(), v.idle0);
+        v.idle1 = _settle(v.key.currency1, delta.amount1(), v.idle1);
     }
 
     /// @dev Adds as much liquidity as the idle balances allow at the current price.

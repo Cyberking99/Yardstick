@@ -9,6 +9,7 @@ import {TickMath} from "@uniswap/v4-core/src/libraries/TickMath.sol";
 import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
 import {PoolId, PoolIdLibrary} from "@uniswap/v4-core/src/types/PoolId.sol";
 import {Currency} from "@uniswap/v4-core/src/types/Currency.sol";
+import {BalanceDelta} from "@uniswap/v4-core/src/types/BalanceDelta.sol";
 import {Constants} from "@uniswap/v4-core/test/utils/Constants.sol";
 import {IPositionManager} from "@uniswap/v4-periphery/src/interfaces/IPositionManager.sol";
 
@@ -97,8 +98,9 @@ abstract contract YardstickBase is BaseTest {
         vm.warp(vm.getBlockTimestamp() + secondsToSkip);
     }
 
-    function _swap(bool zeroForOne, uint256 amountIn) internal {
-        swapRouter.swapExactTokensForTokens({
+    /// @return amountOut Tokens received from the swap.
+    function _swap(bool zeroForOne, uint256 amountIn) internal returns (uint256 amountOut) {
+        BalanceDelta delta = swapRouter.swapExactTokensForTokens({
             amountIn: amountIn,
             amountOutMin: 0,
             zeroForOne: zeroForOne,
@@ -107,6 +109,18 @@ abstract contract YardstickBase is BaseTest {
             receiver: address(this),
             deadline: vm.getBlockTimestamp() + 1
         });
+        amountOut = uint256(int256(zeroForOne ? delta.amount1() : delta.amount0()));
+    }
+
+    /// @dev Round trips that sell `size` token0 and buy back with exactly what was received, so the price stays
+    ///      put (apart from fees) while LPs in range earn fees.
+    function _churn(uint256 rounds, uint256 size) internal {
+        for (uint256 i; i < rounds; ++i) {
+            _skip(60);
+            uint256 out = _swap(true, size);
+            _skip(60);
+            _swap(false, out);
+        }
     }
 
     function _balances(address user) internal view returns (uint256, uint256) {

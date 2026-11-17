@@ -5,14 +5,6 @@ import {YardstickBase} from "./YardstickBase.sol";
 import {YardstickHook} from "../src/YardstickHook.sol";
 
 contract YardstickPerformanceTest is YardstickBase {
-    function _churn(uint256 rounds, uint256 size) internal {
-        for (uint256 i; i < rounds; ++i) {
-            _skip(60);
-            _swap(true, size);
-            _skip(60);
-            _swap(false, size);
-        }
-    }
 
     function test_performance_startsAtOne() public {
         uint256 id = _createVault();
