@@ -31,7 +31,7 @@ Work in progress for the UHI11 hookathon (Nov 16 to Dec 3, 2026).
 | Time-averaged price oracle | done |
 | Benchmark valuation and high-water-mark performance fee | done |
 | Curator rebalancing with price bounds and cooldown | done |
-| Curator League deposit router and leaderboard | planned |
+| Curator League deposit router and leaderboard | done |
 
 ## Development
 

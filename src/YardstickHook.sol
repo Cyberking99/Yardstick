@@ -99,6 +99,7 @@ contract YardstickHook is BaseHook, ERC6909, IUnlockCallback, ReentrancyGuard, T
     mapping(uint256 vaultId => Vault) internal _vaults;
     uint256 public vaultCount;
     mapping(PoolId => bool) public isYardstickPool;
+    mapping(PoolId => uint256[]) internal _poolVaults;
 
     event VaultCreated(uint256 indexed vaultId, PoolId indexed poolId, address indexed curator, int24 tickLower, int24 tickUpper);
     event Deposit(uint256 indexed vaultId, address indexed owner, uint256 shares, uint256 amount0, uint256 amount1);
@@ -188,6 +189,7 @@ contract YardstickHook is BaseHook, ERC6909, IUnlockCallback, ReentrancyGuard, T
         v.benchUpper = tickUpper;
         v.createdAt = uint64(block.timestamp);
         v.performanceFeeBps = performanceFeeBps;
+        _poolVaults[poolId].push(vaultId);
 
         (uint256 dust0, uint256 dust1) =
             PositionMath.amountsForLiquidity(sqrtPriceX96, tickLower, tickUpper, DUST_LIQUIDITY, true);
@@ -448,6 +450,11 @@ contract YardstickHook is BaseHook, ERC6909, IUnlockCallback, ReentrancyGuard, T
     function twapTick(PoolId poolId, uint32 secondsAgo) public view returns (int24) {
         (, int24 tick,,) = poolManager.getSlot0(poolId);
         return _consult(poolId, secondsAgo, tick);
+    }
+
+    /// @notice All vault ids created on a pool.
+    function vaultsOf(PoolId poolId) external view returns (uint256[] memory) {
+        return _poolVaults[poolId];
     }
 
     function getVault(uint256 vaultId) external view returns (Vault memory) {
