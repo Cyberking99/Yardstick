@@ -41,6 +41,16 @@ contract YardstickHook is BaseHook, ERC6909, IUnlockCallback, ReentrancyGuard, T
     /// @notice Shares locked on the first deposit to block share-price inflation attacks.
     uint256 public constant MIN_SHARES = 1e3;
     address internal constant DEAD = 0x000000000000000000000000000000000000dEaD;
+    /// @notice Notional liquidity of the virtual passive benchmark position.
+    uint128 public constant BENCH_LIQUIDITY = 1e18;
+    /// @notice Highest performance fee a curator may set, in basis points.
+    uint16 public constant MAX_PERFORMANCE_FEE_BPS = 5_000;
+    uint256 internal constant ONE = 1e18;
+
+    /// @notice Minimum time between performance settlements.
+    uint32 public immutable epochLength;
+    /// @notice Averaging window for the price used to value vaults and benchmarks.
+    uint32 public immutable twapWindow;
 
     struct Vault {
         PoolKey key;
@@ -56,6 +66,22 @@ contract YardstickHook is BaseHook, ERC6909, IUnlockCallback, ReentrancyGuard, T
         uint256 benchFeeGrowth0StartX128;
         uint256 benchFeeGrowth1StartX128;
         uint64 createdAt;
+        // Performance tracking (set on the first deposit)
+        uint16 performanceFeeBps;
+        uint64 lastSettled;
+        uint256 navPerShareStart; // token1 value per 1e18 shares
+        uint256 benchValueStart; // token1 value of the benchmark position
+        uint256 highWaterMark; // highest post-fee alpha, 1e18 = matched the benchmark
+    }
+
+    /// @notice Snapshot of a vault's performance against its benchmark.
+    struct Performance {
+        uint256 navPerShare;
+        uint256 benchValue;
+        uint256 vaultIndex; // 1e18 = unchanged since start
+        uint256 benchIndex; // 1e18 = unchanged since start
+        uint256 alpha; // vaultIndex / benchIndex, 1e18 = matched the benchmark
+        uint256 highWaterMark;
     }
 
     enum Action {
@@ -70,6 +96,7 @@ contract YardstickHook is BaseHook, ERC6909, IUnlockCallback, ReentrancyGuard, T
 
     event VaultCreated(uint256 indexed vaultId, PoolId indexed poolId, address indexed curator, int24 tickLower, int24 tickUpper);
     event Deposit(uint256 indexed vaultId, address indexed owner, uint256 shares, uint256 amount0, uint256 amount1);
+    event Settled(uint256 indexed vaultId, uint256 alpha, uint256 vaultIndex, uint256 benchIndex, uint256 feeShares);
     event Withdraw(uint256 indexed vaultId, address indexed owner, address to, uint256 shares, uint256 amount0, uint256 amount1);
 
     error PoolNotYardstick();
@@ -81,8 +108,14 @@ contract YardstickHook is BaseHook, ERC6909, IUnlockCallback, ReentrancyGuard, T
     error InsufficientShares();
     error Slippage();
     error IdleShortfall();
+    error FeeTooHigh();
+    error EpochNotOver();
+    error NoDeposits();
 
-    constructor(IPoolManager _poolManager) BaseHook(_poolManager) {}
+    constructor(IPoolManager _poolManager, uint32 _epochLength, uint32 _twapWindow) BaseHook(_poolManager) {
+        epochLength = _epochLength;
+        twapWindow = _twapWindow;
+    }
 
     function getHookPermissions() public pure override returns (Hooks.Permissions memory p) {
         p.afterInitialize = true;
@@ -115,7 +148,7 @@ contract YardstickHook is BaseHook, ERC6909, IUnlockCallback, ReentrancyGuard, T
     /// @notice Create a curator vault. Its starting range also becomes its fixed benchmark range.
     /// @dev The range must contain the current tick, roughly centered, so a curator cannot pick a benchmark that is
     ///      already set up to fail. The caller pays for the tiny dust position.
-    function createVault(PoolKey calldata key, int24 tickLower, int24 tickUpper)
+    function createVault(PoolKey calldata key, int24 tickLower, int24 tickUpper, uint16 performanceFeeBps)
         external
         nonReentrant
         returns (uint256 vaultId)
@@ -128,8 +161,11 @@ contract YardstickHook is BaseHook, ERC6909, IUnlockCallback, ReentrancyGuard, T
                 || tickUpper > TickMath.maxUsableTick(key.tickSpacing) || tickLower % key.tickSpacing != 0
                 || tickUpper % key.tickSpacing != 0
         ) revert InvalidRange();
+        if (performanceFeeBps > MAX_PERFORMANCE_FEE_BPS) revert FeeTooHigh();
 
-        (uint160 sqrtPriceX96, int24 tick,,) = poolManager.getSlot0(poolId);
+        (uint160 sqrtPriceX96,,,) = poolManager.getSlot0(poolId);
+        // Center check uses the time-averaged tick, so a price push cannot make an off-center benchmark look fair.
+        int24 tick = _markTick(poolId);
         if (tick < tickLower || tick >= tickUpper) revert RangeNotCentered();
         int24 width = tickUpper - tickLower;
         int24 mid = tickLower + width / 2;
@@ -145,6 +181,7 @@ contract YardstickHook is BaseHook, ERC6909, IUnlockCallback, ReentrancyGuard, T
         v.benchLower = tickLower;
         v.benchUpper = tickUpper;
         v.createdAt = uint64(block.timestamp);
+        v.performanceFeeBps = performanceFeeBps;
 
         (uint256 dust0, uint256 dust1) =
             PositionMath.amountsForLiquidity(sqrtPriceX96, tickLower, tickUpper, DUST_LIQUIDITY, true);
@@ -201,6 +238,7 @@ contract YardstickHook is BaseHook, ERC6909, IUnlockCallback, ReentrancyGuard, T
         _pull(v, msg.sender, amount0, amount1);
         poolManager.unlock(abi.encode(Action.DEPOSIT, vaultId, bytes("")));
         _mintShares(v, vaultId, to, shares);
+        if (supply == 0) _startTracking(v, vaultId);
 
         emit Deposit(vaultId, to, shares, amount0, amount1);
     }
@@ -228,6 +266,89 @@ contract YardstickHook is BaseHook, ERC6909, IUnlockCallback, ReentrancyGuard, T
         if (amount1 > 0) IERC20(Currency.unwrap(v.key.currency1)).safeTransfer(to, amount1);
 
         emit Withdraw(vaultId, msg.sender, to, shares, amount0, amount1);
+    }
+
+    // ------------------------------------------------------------------
+    // Performance
+    // ------------------------------------------------------------------
+
+    /// @notice Settle the performance fee for the epoch. Anyone can call it once the epoch is over.
+    /// @dev If alpha (vault return over benchmark return) is above the high-water mark, the curator is paid
+    ///      `performanceFeeBps` of the outperformance in newly minted shares, and the mark moves to the post-fee alpha.
+    function settle(uint256 vaultId) external nonReentrant returns (uint256 feeShares) {
+        Vault storage v = _vault(vaultId);
+        if (v.navPerShareStart == 0) revert NoDeposits();
+        if (block.timestamp < uint256(v.lastSettled) + epochLength) revert EpochNotOver();
+
+        Performance memory p = performance(vaultId);
+        if (p.alpha > v.highWaterMark && v.performanceFeeBps > 0) {
+            // Fraction of the vault the curator earns: fee rate x share of current value that is outperformance.
+            uint256 feeFraction = FullMath.mulDiv(p.alpha - v.highWaterMark, uint256(v.performanceFeeBps) * ONE, p.alpha * 10_000);
+            feeShares = FullMath.mulDiv(v.totalSupply, feeFraction, ONE - feeFraction);
+            if (feeShares > 0) _mintShares(v, vaultId, v.curator, feeShares);
+            v.highWaterMark = FullMath.mulDiv(p.alpha, ONE - feeFraction, ONE);
+        } else if (p.alpha > v.highWaterMark) {
+            v.highWaterMark = p.alpha;
+        }
+        v.lastSettled = uint64(block.timestamp);
+
+        emit Settled(vaultId, p.alpha, p.vaultIndex, p.benchIndex, feeShares);
+    }
+
+    /// @notice Current performance of a vault against its passive benchmark, valued at the time-averaged price.
+    function performance(uint256 vaultId) public view returns (Performance memory p) {
+        Vault storage v = _vaults[vaultId];
+        if (v.navPerShareStart == 0) return p;
+        uint160 sqrtMark = TickMath.getSqrtPriceAtTick(_markTick(v.key.toId()));
+        p.navPerShare = _navPerShare(v, vaultId, sqrtMark);
+        p.benchValue = _benchValue(v, sqrtMark);
+        p.vaultIndex = FullMath.mulDiv(p.navPerShare, ONE, v.navPerShareStart);
+        p.benchIndex = FullMath.mulDiv(p.benchValue, ONE, v.benchValueStart);
+        p.alpha = FullMath.mulDiv(p.vaultIndex, ONE, p.benchIndex);
+        p.highWaterMark = v.highWaterMark;
+    }
+
+    /// @dev Called on the first deposit: the benchmark starts fresh at the same moment as the vault's share price.
+    function _startTracking(Vault storage v, uint256 vaultId) internal {
+        PoolId poolId = v.key.toId();
+        (v.benchFeeGrowth0StartX128, v.benchFeeGrowth1StartX128) =
+            poolManager.getFeeGrowthInside(poolId, v.benchLower, v.benchUpper);
+        uint160 sqrtMark = TickMath.getSqrtPriceAtTick(_markTick(poolId));
+        v.navPerShareStart = _navPerShare(v, vaultId, sqrtMark);
+        v.benchValueStart = _benchValue(v, sqrtMark);
+        v.highWaterMark = ONE;
+        v.lastSettled = uint64(block.timestamp);
+    }
+
+    /// @dev Time-averaged tick over `twapWindow`, or over all history if the pool is younger than that.
+    function _markTick(PoolId poolId) internal view returns (int24) {
+        uint32 age = _oracleAge(poolId);
+        return twapTick(poolId, age < twapWindow ? age : twapWindow);
+    }
+
+    /// @dev Token1 value of everything the vault owns per 1e18 shares, with the position valued at `sqrtMark`.
+    function _navPerShare(Vault storage v, uint256 vaultId, uint160 sqrtMark) internal view returns (uint256) {
+        (uint256 p0, uint256 p1) =
+            PositionMath.amountsForLiquidity(sqrtMark, v.tickLower, v.tickUpper, v.liquidity, false);
+        (uint256 f0, uint256 f1) = _uncollectedFees(v, v.key.toId(), vaultId);
+        uint256 nav = _valueInToken1(v.idle0 + p0 + f0, v.idle1 + p1 + f1, sqrtMark);
+        return FullMath.mulDiv(nav, ONE, v.totalSupply);
+    }
+
+    /// @dev Token1 value of the passive benchmark: BENCH_LIQUIDITY held in the benchmark range since tracking began,
+    ///      including the fees it would have earned. Valued at `sqrtMark`, so impermanent loss is included.
+    function _benchValue(Vault storage v, uint160 sqrtMark) internal view returns (uint256) {
+        (uint256 a0, uint256 a1) =
+            PositionMath.amountsForLiquidity(sqrtMark, v.benchLower, v.benchUpper, BENCH_LIQUIDITY, false);
+        (uint256 g0, uint256 g1) = poolManager.getFeeGrowthInside(v.key.toId(), v.benchLower, v.benchUpper);
+        a0 += PositionMath.feesEarned(g0, v.benchFeeGrowth0StartX128, BENCH_LIQUIDITY);
+        a1 += PositionMath.feesEarned(g1, v.benchFeeGrowth1StartX128, BENCH_LIQUIDITY);
+        return _valueInToken1(a0, a1, sqrtMark);
+    }
+
+    function _valueInToken1(uint256 amount0, uint256 amount1, uint160 sqrtPriceX96) internal pure returns (uint256) {
+        uint256 priceX96 = FullMath.mulDiv(sqrtPriceX96, sqrtPriceX96, 1 << 96);
+        return FullMath.mulDiv(amount0, priceX96, 1 << 96) + amount1;
     }
 
     // ------------------------------------------------------------------

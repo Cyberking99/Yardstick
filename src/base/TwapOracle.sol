@@ -50,6 +50,14 @@ abstract contract TwapOracle {
         _oracle[poolId] = s;
     }
 
+    /// @notice Seconds of price history available for a pool.
+    function _oracleAge(PoolId poolId) internal view returns (uint32) {
+        OracleState memory s = _oracle[poolId];
+        if (s.count == 0) return 0;
+        uint256 oldest = s.count < ORACLE_CARDINALITY ? 0 : (uint256(s.index) + 1) % ORACLE_CARDINALITY;
+        return uint32(block.timestamp) - _observations[poolId][oldest].timestamp;
+    }
+
     /// @notice Arithmetic mean tick over the last `secondsAgo` seconds.
     /// @param currentTick The pool's current tick, which has been in effect since the newest observation.
     function _consult(PoolId poolId, uint32 secondsAgo, int24 currentTick) internal view returns (int24) {

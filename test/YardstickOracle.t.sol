@@ -19,17 +19,17 @@ contract YardstickOracleTest is YardstickBase {
     }
 
     function test_twap_revertsBeforeEnoughHistory() public {
-        vm.warp(block.timestamp + 100);
+        _skip(100);
         vm.expectRevert(TwapOracle.OracleTooYoung.selector);
         hook.twapTick(poolId, 1_000);
     }
 
     function test_twap_isTimeWeighted() public {
-        vm.warp(block.timestamp + 100); // 100s at tick 0
+        _skip(100); // 100s at tick 0
         _swap(false, 100e18); // push the price up
         int24 moved = _tick();
         assertGt(moved, 0);
-        vm.warp(block.timestamp + 100); // 100s at the new tick
+        _skip(100); // 100s at the new tick
 
         int24 twap = hook.twapTick(poolId, 200);
         assertApproxEqAbs(int256(twap), int256(moved) / 2, 1);
@@ -37,7 +37,7 @@ contract YardstickOracleTest is YardstickBase {
     }
 
     function test_twap_resistsSameBlockManipulation() public {
-        vm.warp(block.timestamp + 600);
+        _skip(600);
         _swap(true, 400e18); // large push down in this block
         assertLt(_tick(), -1_000);
         // The 10-minute average still reads the pre-manipulation price.
@@ -47,11 +47,11 @@ contract YardstickOracleTest is YardstickBase {
     function test_twap_interpolatesAcrossManyObservations() public {
         int256 weightedSum;
         for (uint256 i; i < 10; ++i) {
-            vm.warp(block.timestamp + 30);
+            _skip(30);
             weightedSum += int256(_tick()) * 30;
             _swap(i % 2 == 0, 20e18);
         }
-        vm.warp(block.timestamp + 30);
+        _skip(30);
         weightedSum += int256(_tick()) * 30;
 
         assertApproxEqAbs(int256(hook.twapTick(poolId, 330)), weightedSum / 330, 1);

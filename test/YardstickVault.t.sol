@@ -33,17 +33,17 @@ contract YardstickVaultTest is YardstickBase {
     function test_createVault_revertsWhenRangeNotCentered() public {
         vm.prank(curator);
         vm.expectRevert(YardstickHook.RangeNotCentered.selector);
-        hook.createVault(poolKey, -60, 1200); // current tick 0 sits far below the middle
+        hook.createVault(poolKey, -60, 1200, PERF_FEE_BPS); // current tick 0 sits far below the middle
 
         vm.prank(curator);
         vm.expectRevert(YardstickHook.RangeNotCentered.selector);
-        hook.createVault(poolKey, 60, 600); // current tick outside the range
+        hook.createVault(poolKey, 60, 600, PERF_FEE_BPS); // current tick outside the range
     }
 
     function test_createVault_revertsOnBadTicks() public {
         vm.prank(curator);
         vm.expectRevert(YardstickHook.InvalidRange.selector);
-        hook.createVault(poolKey, -610, 600);
+        hook.createVault(poolKey, -610, 600, PERF_FEE_BPS);
     }
 
     function test_firstDeposit_locksMinimumShares() public {

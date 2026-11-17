@@ -35,13 +35,18 @@ abstract contract YardstickBase is BaseTest {
     int24 constant TICK_SPACING = 60;
     int24 constant RANGE_LOWER = -600;
     int24 constant RANGE_UPPER = 600;
+    uint32 constant EPOCH_LENGTH = 1 days;
+    uint32 constant TWAP_WINDOW = 10 minutes;
+    uint16 constant PERF_FEE_BPS = 2_000;
 
     function setUp() public virtual {
         deployArtifactsAndLabel();
         (currency0, currency1) = deployCurrencyPair();
 
         address flags = address(uint160(Hooks.AFTER_INITIALIZE_FLAG | Hooks.BEFORE_SWAP_FLAG) ^ (0x4444 << 144));
-        deployCodeTo("YardstickHook.sol:YardstickHook", abi.encode(poolManager), flags);
+        deployCodeTo(
+            "YardstickHook.sol:YardstickHook", abi.encode(poolManager, EPOCH_LENGTH, TWAP_WINDOW), flags
+        );
         hook = YardstickHook(flags);
         vm.label(address(hook), "YardstickHook");
 
@@ -79,12 +84,17 @@ abstract contract YardstickBase is BaseTest {
 
     function _createVault() internal returns (uint256 vaultId) {
         vm.prank(curator);
-        vaultId = hook.createVault(poolKey, RANGE_LOWER, RANGE_UPPER);
+        vaultId = hook.createVault(poolKey, RANGE_LOWER, RANGE_UPPER, PERF_FEE_BPS);
     }
 
     function _deposit(address user, uint256 vaultId, uint256 amount) internal returns (uint256 shares) {
         vm.prank(user);
         (shares,,) = hook.deposit(vaultId, amount, amount, 0, user);
+    }
+
+    /// @dev via-IR caches block.timestamp within a function, so tests must read time through the cheatcode.
+    function _skip(uint256 secondsToSkip) internal {
+        vm.warp(vm.getBlockTimestamp() + secondsToSkip);
     }
 
     function _swap(bool zeroForOne, uint256 amountIn) internal {
@@ -95,7 +105,7 @@ abstract contract YardstickBase is BaseTest {
             poolKey: poolKey,
             hookData: Constants.ZERO_BYTES,
             receiver: address(this),
-            deadline: block.timestamp + 1
+            deadline: vm.getBlockTimestamp() + 1
         });
     }
 
