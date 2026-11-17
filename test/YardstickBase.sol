@@ -40,7 +40,7 @@ abstract contract YardstickBase is BaseTest {
         deployArtifactsAndLabel();
         (currency0, currency1) = deployCurrencyPair();
 
-        address flags = address(uint160(Hooks.AFTER_INITIALIZE_FLAG) ^ (0x4444 << 144));
+        address flags = address(uint160(Hooks.AFTER_INITIALIZE_FLAG | Hooks.BEFORE_SWAP_FLAG) ^ (0x4444 << 144));
         deployCodeTo("YardstickHook.sol:YardstickHook", abi.encode(poolManager), flags);
         hook = YardstickHook(flags);
         vm.label(address(hook), "YardstickHook");

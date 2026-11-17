@@ -9,18 +9,20 @@ import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol
 
 import {ERC6909} from "@uniswap/v4-core/src/ERC6909.sol";
 import {Hooks} from "@uniswap/v4-core/src/libraries/Hooks.sol";
-import {IPoolManager, ModifyLiquidityParams} from "@uniswap/v4-core/src/interfaces/IPoolManager.sol";
+import {IPoolManager, ModifyLiquidityParams, SwapParams} from "@uniswap/v4-core/src/interfaces/IPoolManager.sol";
 import {IUnlockCallback} from "@uniswap/v4-core/src/interfaces/callback/IUnlockCallback.sol";
 import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
 import {PoolId, PoolIdLibrary} from "@uniswap/v4-core/src/types/PoolId.sol";
 import {Currency} from "@uniswap/v4-core/src/types/Currency.sol";
 import {BalanceDelta} from "@uniswap/v4-core/src/types/BalanceDelta.sol";
+import {BeforeSwapDelta, BeforeSwapDeltaLibrary} from "@uniswap/v4-core/src/types/BeforeSwapDelta.sol";
 import {StateLibrary} from "@uniswap/v4-core/src/libraries/StateLibrary.sol";
 import {TickMath} from "@uniswap/v4-core/src/libraries/TickMath.sol";
 import {FullMath} from "@uniswap/v4-core/src/libraries/FullMath.sol";
 import {LiquidityAmounts} from "@uniswap/v4-periphery/src/libraries/LiquidityAmounts.sol";
 
 import {PositionMath} from "./libraries/PositionMath.sol";
+import {TwapOracle} from "./base/TwapOracle.sol";
 
 /// @title YardstickHook
 /// @notice Curator-managed liquidity vaults on a Uniswap v4 pool, each measured against a passive benchmark.
@@ -28,7 +30,7 @@ import {PositionMath} from "./libraries/PositionMath.sol";
 ///      keeps a permanent dust position at its benchmark range so that range's fee-growth accounting stays
 ///      accurate even when nobody else provides liquidity there. Shares are ERC-6909 tokens with id = vault id.
 ///      Vault balances are tracked internally, so tokens sent directly to the hook cannot inflate share prices.
-contract YardstickHook is BaseHook, ERC6909, IUnlockCallback, ReentrancyGuard {
+contract YardstickHook is BaseHook, ERC6909, IUnlockCallback, ReentrancyGuard, TwapOracle {
     using PoolIdLibrary for PoolKey;
     using StateLibrary for IPoolManager;
     using CurrencySettler for Currency;
@@ -84,11 +86,26 @@ contract YardstickHook is BaseHook, ERC6909, IUnlockCallback, ReentrancyGuard {
 
     function getHookPermissions() public pure override returns (Hooks.Permissions memory p) {
         p.afterInitialize = true;
+        p.beforeSwap = true;
     }
 
     function _afterInitialize(address, PoolKey calldata key, uint160, int24) internal override returns (bytes4) {
-        isYardstickPool[key.toId()] = true;
+        PoolId poolId = key.toId();
+        isYardstickPool[poolId] = true;
+        _oracleInit(poolId);
         return this.afterInitialize.selector;
+    }
+
+    /// @dev Records the tick in effect since the last observation before this swap moves the price.
+    function _beforeSwap(address, PoolKey calldata key, SwapParams calldata, bytes calldata)
+        internal
+        override
+        returns (bytes4, BeforeSwapDelta, uint24)
+    {
+        PoolId poolId = key.toId();
+        (, int24 tick,,) = poolManager.getSlot0(poolId);
+        _oracleWrite(poolId, tick);
+        return (this.beforeSwap.selector, BeforeSwapDeltaLibrary.ZERO_DELTA, 0);
     }
 
     // ------------------------------------------------------------------
@@ -252,6 +269,12 @@ contract YardstickHook is BaseHook, ERC6909, IUnlockCallback, ReentrancyGuard {
     // ------------------------------------------------------------------
     // Views
     // ------------------------------------------------------------------
+
+    /// @notice Time-weighted mean tick of a Yardstick pool over the last `secondsAgo` seconds.
+    function twapTick(PoolId poolId, uint32 secondsAgo) public view returns (int24) {
+        (, int24 tick,,) = poolManager.getSlot0(poolId);
+        return _consult(poolId, secondsAgo, tick);
+    }
 
     function getVault(uint256 vaultId) external view returns (Vault memory) {
         return _vaults[vaultId];
