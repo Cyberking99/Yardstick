@@ -21,8 +21,9 @@ import {Actions} from "@uniswap/v4-periphery/src/libraries/Actions.sol";
 
 import {YardstickHook} from "../src/YardstickHook.sol";
 import {CuratorLeague} from "../src/CuratorLeague.sol";
+import {EpochSettler} from "../src/EpochSettler.sol";
 
-/// @notice One-shot testnet demo: deploys Yardstick, two test tokens, a pool with liquidity and two curator vaults.
+/// @notice One-shot testnet demo: deploys Yardstick (hook, league, EpochSettler upkeep), two test tokens, a pool with liquidity and two curator vaults.
 /// @dev Reads PRIVATE_KEY from the environment (forge loads .env). Short periods suit a live demo:
 ///      EPOCH_LENGTH (default 1h), TWAP_WINDOW (default 5 min), MIN_TRACK_RECORD (default 1h).
 ///      Writes addresses to deployments/<chainId>.json.
@@ -35,6 +36,7 @@ contract SetupDemoScript is Script {
     struct Deployment {
         YardstickHook hook;
         CuratorLeague league;
+        EpochSettler settler;
         MockERC20 token0;
         MockERC20 token1;
         PoolKey key;
@@ -69,6 +71,7 @@ contract SetupDemoScript is Script {
         d.hook = new YardstickHook{salt: salt}(poolManager, epochLength, twapWindow);
         require(address(d.hook) == expectedHook, "hook address mismatch");
         d.league = new CuratorLeague(d.hook, minTrackRecord);
+        d.settler = new EpochSettler(d.hook);
 
         // 2. Test tokens
         MockERC20 a = new MockERC20("Yardstick Demo A", "YDA", 18);
@@ -121,6 +124,8 @@ contract SetupDemoScript is Script {
         vm.serializeUint(o, "chainId", block.chainid);
         vm.serializeAddress(o, "hook", address(d.hook));
         vm.serializeAddress(o, "league", address(d.league));
+        vm.serializeAddress(o, "settler", address(d.settler));
+        vm.serializeBytes(o, "upkeepCheckData", abi.encode(d.key.toId()));
         vm.serializeAddress(o, "token0", address(d.token0));
         vm.serializeAddress(o, "token1", address(d.token1));
         vm.serializeBytes32(o, "poolId", PoolId.unwrap(d.key.toId()));

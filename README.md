@@ -32,6 +32,7 @@ Work in progress for the UHI11 hookathon (Nov 16 to Dec 3, 2026).
 | Benchmark valuation and high-water-mark performance fee | done |
 | Curator rebalancing with price bounds and cooldown | done |
 | Curator League deposit router and leaderboard | done |
+| Chainlink Automation upkeep for epoch settlement | done |
 
 ## Contracts
 
@@ -40,6 +41,7 @@ Work in progress for the UHI11 hookathon (Nov 16 to Dec 3, 2026).
 | `src/YardstickHook.sol` | The hook. Curator vaults (ERC-6909 shares), hook-owned liquidity, dust benchmark positions, benchmark valuation, performance-fee settlement and curator rebalancing |
 | `src/base/TwapOracle.sol` | Per-pool time-weighted tick accumulator, written in `beforeSwap` |
 | `src/CuratorLeague.sol` | Leaderboard by alpha, and a router that sends new deposits to the leading eligible vault |
+| `src/EpochSettler.sol` | Chainlink Automation upkeep: settles every due vault on a pool when its epoch ends |
 | `src/libraries/PositionMath.sol` | Position amounts and fees earned |
 
 Key guarantees, each covered by tests:
@@ -49,6 +51,7 @@ Key guarantees, each covered by tests:
 - Deposits are proportional to vault holdings and balances are tracked internally, so donations and price moves cannot dilute depositors. The first deposit locks `MIN_SHARES`.
 - Curator rebalances are refused when spot is more than about 2% from the TWAP, and their swaps are price-limited to that band.
 - Performance fees are paid only on alpha above the high-water mark, at most once per epoch.
+- The settlement upkeep re-checks every vault before settling, so stale or crafted `performData` settles nothing early.
 
 ## Development
 
@@ -71,5 +74,32 @@ forge script script/00_DeployYardstick.s.sol --rpc-url http://127.0.0.1:8545 --b
 EPOCH_LENGTH=3600 TWAP_WINDOW=300 MIN_TRACK_RECORD=3600 \
   forge script script/00_DeployYardstick.s.sol --rpc-url <rpc> --broadcast --account <keystore>
 ```
+
+One-shot testnet demo (hook, league, settler, two test tokens, a pool with liquidity, two vaults):
+
+```bash
+# PRIVATE_KEY in .env
+forge script script/01_SetupDemo.s.sol --rpc-url <rpc> --broadcast
+```
+
+Addresses are written to `deployments/<chainId>.json`.
+
+## Chainlink Automation
+
+`settle` is permissionless, but someone has to call it when each epoch ends. `EpochSettler` makes that automatic:
+
+- `checkUpkeep(abi.encode(poolId))` returns the pool's vaults that have deposits and a finished epoch, up to 10.
+- `performUpkeep` settles them. Each vault is checked again first, and one failing vault does not block the others.
+
+To register, open [automation.chain.link](https://automation.chain.link) and create a **Custom logic** upkeep:
+
+| Field | Value |
+| --- | --- |
+| Target contract | `settler` from `deployments/<chainId>.json` |
+| Check data | `upkeepCheckData` from the same file (the encoded pool id) |
+| Gas limit | 1,500,000 (settling 10 vaults uses about 915k) |
+| Funding | LINK, or native gas where the network supports it |
+
+Automation is not listed for Unichain Sepolia. Deploy the demo to Base Sepolia, Arbitrum Sepolia or Ethereum Sepolia, where both Uniswap v4 and Automation run.
 
 Built on the [Uniswap v4 template](https://github.com/uniswapfoundation/v4-template).

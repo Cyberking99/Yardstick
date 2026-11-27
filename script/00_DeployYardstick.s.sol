@@ -8,12 +8,13 @@ import {BaseScript} from "./base/BaseScript.sol";
 
 import {YardstickHook} from "../src/YardstickHook.sol";
 import {CuratorLeague} from "../src/CuratorLeague.sol";
+import {EpochSettler} from "../src/EpochSettler.sol";
 
-/// @notice Mines a hook address with the right permission flags, then deploys YardstickHook and CuratorLeague.
+/// @notice Mines a hook address with the right permission flags, then deploys YardstickHook, CuratorLeague and the EpochSettler upkeep.
 /// @dev Optional env vars (seconds): EPOCH_LENGTH (default 1 day), TWAP_WINDOW (default 10 min),
 ///      MIN_TRACK_RECORD (default 1 day). Use shorter values for a live demo on a testnet.
 contract DeployYardstickScript is BaseScript {
-    function run() public returns (YardstickHook hook, CuratorLeague league) {
+    function run() public returns (YardstickHook hook, CuratorLeague league, EpochSettler settler) {
         uint32 epochLength = uint32(vm.envOr("EPOCH_LENGTH", uint256(1 days)));
         uint32 twapWindow = uint32(vm.envOr("TWAP_WINDOW", uint256(10 minutes)));
         uint32 minTrackRecord = uint32(vm.envOr("MIN_TRACK_RECORD", uint256(1 days)));
@@ -26,6 +27,7 @@ contract DeployYardstickScript is BaseScript {
         vm.startBroadcast();
         hook = new YardstickHook{salt: salt}(poolManager, epochLength, twapWindow);
         league = new CuratorLeague(hook, minTrackRecord);
+        settler = new EpochSettler(hook);
         vm.stopBroadcast();
 
         require(address(hook) == hookAddress, "DeployYardstickScript: hook address mismatch");
