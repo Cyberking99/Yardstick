@@ -102,4 +102,17 @@ To register, open [automation.chain.link](https://automation.chain.link) and cre
 
 Automation is not listed for Unichain Sepolia. Deploy the demo to Base Sepolia, Arbitrum Sepolia or Ethereum Sepolia, where both Uniswap v4 and Automation run.
 
+## Frontend
+
+The Curator League leaderboard UI lives in `frontend/` (Vite + React + TypeScript + Tailwind CSS + `viem`):
+
+```bash
+cd frontend
+bun install   # or npm install
+bun run dev   # http://localhost:5173
+```
+
+- **Demo Replay mode (default):** steps through the full Good Curator vs. Narrow Gambler vs. Passive Benchmark scenario, including rebalancing and Chainlink Automation settlement.
+- **Live Onchain mode:** click the settings icon in the header and paste `deployments/84532.json` (or `1301.json` / `31337.json`) to read live standings from `CuratorLeague`, `YardstickHook`, and `EpochSettler`, route deposits, withdraw shares, rebalance, or trigger `performUpkeep`.
+
 Built on the [Uniswap v4 template](https://github.com/uniswapfoundation/v4-template).

@@ -1,0 +1,315 @@
+export const YARDSTICK_HOOK_ABI = [
+  {
+    type: 'function',
+    name: 'epochLength',
+    stateMutability: 'view',
+    inputs: [],
+    outputs: [{ type: 'uint32' }],
+  },
+  {
+    type: 'function',
+    name: 'twapWindow',
+    stateMutability: 'view',
+    inputs: [],
+    outputs: [{ type: 'uint32' }],
+  },
+  {
+    type: 'function',
+    name: 'vaultCount',
+    stateMutability: 'view',
+    inputs: [],
+    outputs: [{ type: 'uint256' }],
+  },
+  {
+    type: 'function',
+    name: 'vaultsOf',
+    stateMutability: 'view',
+    inputs: [{ name: 'poolId', type: 'bytes32' }],
+    outputs: [{ type: 'uint256[]' }],
+  },
+  {
+    type: 'function',
+    name: 'twapTick',
+    stateMutability: 'view',
+    inputs: [
+      { name: 'poolId', type: 'bytes32' },
+      { name: 'secondsAgo', type: 'uint32' },
+    ],
+    outputs: [{ type: 'int24' }],
+  },
+  {
+    type: 'function',
+    name: 'dustLiquidity',
+    stateMutability: 'view',
+    inputs: [{ name: 'vaultId', type: 'uint256' }],
+    outputs: [{ type: 'uint128' }],
+  },
+  {
+    type: 'function',
+    name: 'balanceOf',
+    stateMutability: 'view',
+    inputs: [
+      { name: 'owner', type: 'address' },
+      { name: 'id', type: 'uint256' },
+    ],
+    outputs: [{ type: 'uint256' }],
+  },
+  {
+    type: 'function',
+    name: 'vaultTotals',
+    stateMutability: 'view',
+    inputs: [{ name: 'vaultId', type: 'uint256' }],
+    outputs: [
+      { name: 'total0', type: 'uint256' },
+      { name: 'total1', type: 'uint256' },
+    ],
+  },
+  {
+    type: 'function',
+    name: 'getVault',
+    stateMutability: 'view',
+    inputs: [{ name: 'vaultId', type: 'uint256' }],
+    outputs: [
+      {
+        type: 'tuple',
+        components: [
+          {
+            name: 'key',
+            type: 'tuple',
+            components: [
+              { name: 'currency0', type: 'address' },
+              { name: 'currency1', type: 'address' },
+              { name: 'fee', type: 'uint24' },
+              { name: 'tickSpacing', type: 'int24' },
+              { name: 'hooks', type: 'address' },
+            ],
+          },
+          { name: 'curator', type: 'address' },
+          { name: 'tickLower', type: 'int24' },
+          { name: 'tickUpper', type: 'int24' },
+          { name: 'benchLower', type: 'int24' },
+          { name: 'benchUpper', type: 'int24' },
+          { name: 'liquidity', type: 'uint128' },
+          { name: 'idle0', type: 'uint256' },
+          { name: 'idle1', type: 'uint256' },
+          { name: 'totalSupply', type: 'uint256' },
+          { name: 'benchFeeGrowth0StartX128', type: 'uint256' },
+          { name: 'benchFeeGrowth1StartX128', type: 'uint256' },
+          { name: 'createdAt', type: 'uint64' },
+          { name: 'performanceFeeBps', type: 'uint16' },
+          { name: 'lastSettled', type: 'uint64' },
+          { name: 'navPerShareStart', type: 'uint256' },
+          { name: 'benchValueStart', type: 'uint256' },
+          { name: 'highWaterMark', type: 'uint256' },
+          { name: 'lastRebalanced', type: 'uint64' },
+        ],
+      },
+    ],
+  },
+  {
+    type: 'function',
+    name: 'performance',
+    stateMutability: 'view',
+    inputs: [{ name: 'vaultId', type: 'uint256' }],
+    outputs: [
+      {
+        type: 'tuple',
+        components: [
+          { name: 'navPerShare', type: 'uint256' },
+          { name: 'benchValue', type: 'uint256' },
+          { name: 'vaultIndex', type: 'uint256' },
+          { name: 'benchIndex', type: 'uint256' },
+          { name: 'alpha', type: 'uint256' },
+          { name: 'highWaterMark', type: 'uint256' },
+        ],
+      },
+    ],
+  },
+  {
+    type: 'function',
+    name: 'deposit',
+    stateMutability: 'nonpayable',
+    inputs: [
+      { name: 'vaultId', type: 'uint256' },
+      { name: 'amount0Max', type: 'uint256' },
+      { name: 'amount1Max', type: 'uint256' },
+      { name: 'minShares', type: 'uint256' },
+      { name: 'to', type: 'address' },
+    ],
+    outputs: [
+      { name: 'shares', type: 'uint256' },
+      { name: 'amount0', type: 'uint256' },
+      { name: 'amount1', type: 'uint256' },
+    ],
+  },
+  {
+    type: 'function',
+    name: 'withdraw',
+    stateMutability: 'nonpayable',
+    inputs: [
+      { name: 'vaultId', type: 'uint256' },
+      { name: 'shares', type: 'uint256' },
+      { name: 'amount0Min', type: 'uint256' },
+      { name: 'amount1Min', type: 'uint256' },
+      { name: 'to', type: 'address' },
+    ],
+    outputs: [
+      { name: 'amount0', type: 'uint256' },
+      { name: 'amount1', type: 'uint256' },
+    ],
+  },
+  {
+    type: 'function',
+    name: 'rebalance',
+    stateMutability: 'nonpayable',
+    inputs: [
+      { name: 'vaultId', type: 'uint256' },
+      { name: 'tickLower', type: 'int24' },
+      { name: 'tickUpper', type: 'int24' },
+      { name: 'zeroForOne', type: 'bool' },
+      { name: 'swapAmountIn', type: 'uint256' },
+    ],
+    outputs: [],
+  },
+  {
+    type: 'function',
+    name: 'settle',
+    stateMutability: 'nonpayable',
+    inputs: [{ name: 'vaultId', type: 'uint256' }],
+    outputs: [{ name: 'feeShares', type: 'uint256' }],
+  },
+] as const
+
+export const CURATOR_LEAGUE_ABI = [
+  {
+    type: 'function',
+    name: 'minTrackRecord',
+    stateMutability: 'view',
+    inputs: [],
+    outputs: [{ type: 'uint32' }],
+  },
+  {
+    type: 'function',
+    name: 'leader',
+    stateMutability: 'view',
+    inputs: [{ name: 'poolId', type: 'bytes32' }],
+    outputs: [{ name: 'vaultId', type: 'uint256' }],
+  },
+  {
+    type: 'function',
+    name: 'leaderboard',
+    stateMutability: 'view',
+    inputs: [{ name: 'poolId', type: 'bytes32' }],
+    outputs: [
+      {
+        type: 'tuple[]',
+        components: [
+          { name: 'vaultId', type: 'uint256' },
+          { name: 'curator', type: 'address' },
+          { name: 'eligible', type: 'bool' },
+          { name: 'performanceFeeBps', type: 'uint16' },
+          { name: 'alpha', type: 'uint256' },
+          { name: 'vaultIndex', type: 'uint256' },
+          { name: 'benchIndex', type: 'uint256' },
+          { name: 'totalSupply', type: 'uint256' },
+        ],
+      },
+    ],
+  },
+  {
+    type: 'function',
+    name: 'deposit',
+    stateMutability: 'nonpayable',
+    inputs: [
+      { name: 'poolId', type: 'bytes32' },
+      { name: 'amount0Max', type: 'uint256' },
+      { name: 'amount1Max', type: 'uint256' },
+      { name: 'minShares', type: 'uint256' },
+      { name: 'to', type: 'address' },
+    ],
+    outputs: [
+      { name: 'vaultId', type: 'uint256' },
+      { name: 'shares', type: 'uint256' },
+      { name: 'amount0', type: 'uint256' },
+      { name: 'amount1', type: 'uint256' },
+    ],
+  },
+] as const
+
+export const EPOCH_SETTLER_ABI = [
+  {
+    type: 'function',
+    name: 'isDue',
+    stateMutability: 'view',
+    inputs: [{ name: 'vaultId', type: 'uint256' }],
+    outputs: [{ type: 'bool' }],
+  },
+  {
+    type: 'function',
+    name: 'dueVaults',
+    stateMutability: 'view',
+    inputs: [{ name: 'poolId', type: 'bytes32' }],
+    outputs: [{ type: 'uint256[]' }],
+  },
+  {
+    type: 'function',
+    name: 'checkUpkeep',
+    stateMutability: 'view',
+    inputs: [{ name: 'checkData', type: 'bytes' }],
+    outputs: [
+      { name: 'upkeepNeeded', type: 'bool' },
+      { name: 'performData', type: 'bytes' },
+    ],
+  },
+  {
+    type: 'function',
+    name: 'performUpkeep',
+    stateMutability: 'nonpayable',
+    inputs: [{ name: 'performData', type: 'bytes' }],
+    outputs: [],
+  },
+] as const
+
+export const ERC20_ABI = [
+  {
+    type: 'function',
+    name: 'symbol',
+    stateMutability: 'view',
+    inputs: [],
+    outputs: [{ type: 'string' }],
+  },
+  {
+    type: 'function',
+    name: 'decimals',
+    stateMutability: 'view',
+    inputs: [],
+    outputs: [{ type: 'uint8' }],
+  },
+  {
+    type: 'function',
+    name: 'balanceOf',
+    stateMutability: 'view',
+    inputs: [{ name: 'owner', type: 'address' }],
+    outputs: [{ type: 'uint256' }],
+  },
+  {
+    type: 'function',
+    name: 'allowance',
+    stateMutability: 'view',
+    inputs: [
+      { name: 'owner', type: 'address' },
+      { name: 'spender', type: 'address' },
+    ],
+    outputs: [{ type: 'uint256' }],
+  },
+  {
+    type: 'function',
+    name: 'approve',
+    stateMutability: 'nonpayable',
+    inputs: [
+      { name: 'spender', type: 'address' },
+      { name: 'amount', type: 'uint256' },
+    ],
+    outputs: [{ type: 'bool' }],
+  },
+] as const
