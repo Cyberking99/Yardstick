@@ -40,11 +40,9 @@ library EasyPosm {
         uint256 deadline,
         bytes memory hookData
     ) internal returns (uint256 tokenId, BalanceDelta delta) {
-        (Currency currency0, Currency currency1) = (poolKey.currency0, poolKey.currency1);
-
         MintData memory mintData = MintData({
-            balance0Before: currency0.balanceOf(address(this)),
-            balance1Before: currency1.balanceOf(address(this)),
+            balance0Before: poolKey.currency0.balanceOf(address(this)),
+            balance1Before: poolKey.currency1.balanceOf(address(this)),
             actions: new bytes(0),
             params: new bytes[](4)
         });
@@ -55,18 +53,18 @@ library EasyPosm {
 
         mintData.params[0] =
             abi.encode(poolKey, tickLower, tickUpper, liquidity, amount0Max, amount1Max, recipient, hookData);
-        mintData.params[1] = abi.encode(currency0, currency1);
-        mintData.params[2] = abi.encode(currency0, recipient);
-        mintData.params[3] = abi.encode(currency1, recipient);
+        mintData.params[1] = abi.encode(poolKey.currency0, poolKey.currency1);
+        mintData.params[2] = abi.encode(poolKey.currency0, recipient);
+        mintData.params[3] = abi.encode(poolKey.currency1, recipient);
 
         // Mint Liquidity
         tokenId = posm.nextTokenId();
-        uint256 valueToPass = currency0.isAddressZero() ? amount0Max : 0;
+        uint256 valueToPass = poolKey.currency0.isAddressZero() ? amount0Max : 0;
         posm.modifyLiquidities{value: valueToPass}(abi.encode(mintData.actions, mintData.params), deadline);
 
         delta = toBalanceDelta(
-            -(mintData.balance0Before - currency0.balanceOf(address(this))).toInt128(),
-            -(mintData.balance1Before - currency1.balanceOf(address(this))).toInt128()
+            -(mintData.balance0Before - poolKey.currency0.balanceOf(address(this))).toInt128(),
+            -(mintData.balance1Before - poolKey.currency1.balanceOf(address(this))).toInt128()
         );
     }
 
