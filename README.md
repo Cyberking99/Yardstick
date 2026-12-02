@@ -84,6 +84,22 @@ forge script script/01_SetupDemo.s.sol --rpc-url <rpc> --broadcast
 
 Addresses are written to `deployments/<chainId>.json`.
 
+### Verification
+
+Add a verifier to the broadcast and every contract (hook, league, settler, test tokens) is verified as it deploys:
+
+```bash
+# Blockscout, no API key
+forge script script/01_SetupDemo.s.sol --rpc-url https://sepolia.unichain.org --broadcast \
+  --verify --verifier blockscout --verifier-url https://unichain-sepolia.blockscout.com/api/
+
+# Uniscan, with ETHERSCAN_API_KEY in .env
+forge script script/01_SetupDemo.s.sol --rpc-url https://sepolia.unichain.org --broadcast \
+  --verify --etherscan-api-key $ETHERSCAN_API_KEY
+```
+
+If verification fails after the deploy succeeds, rerun the same command with `--resume` in place of `--broadcast`.
+
 ## Chainlink Automation
 
 `settle` is permissionless, but someone has to call it when each epoch ends. `EpochSettler` makes that automatic:
