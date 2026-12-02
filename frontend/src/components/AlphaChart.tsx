@@ -49,7 +49,7 @@ export function AlphaChart({ history, currentStep }: AlphaChartProps) {
     <div className="rounded-xl border border-border bg-card/60 p-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-sm font-semibold text-foreground">
+          <h2 className="text-base font-display font-bold tracking-tight text-foreground">
             Alpha vs. Passive Benchmark
           </h2>
           <p className="text-xs text-muted-foreground">

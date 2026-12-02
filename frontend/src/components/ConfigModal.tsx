@@ -67,7 +67,7 @@ export function ConfigModal({ open, config, onClose, onSave }: ConfigModalProps)
       <div className="w-full max-w-lg rounded-xl border border-border bg-card p-5 shadow-2xl space-y-4">
         <div className="flex items-center justify-between">
           <div>
-            <h2 id="config-modal-title" className="text-base font-semibold text-foreground">
+            <h2 id="config-modal-title" className="text-base font-display font-bold tracking-tight text-foreground">
               Live Deployment Config
             </h2>
             <p className="text-xs text-muted-foreground">
@@ -95,7 +95,7 @@ export function ConfigModal({ open, config, onClose, onSave }: ConfigModalProps)
                 id="cfg-chain"
                 value={chainId}
                 onChange={(e) => setChainId(Number(e.target.value) as SupportedChainId)}
-                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground focus:border-ring focus:outline-none"
+                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
               >
                 <option value={84532}>Base Sepolia (84532)</option>
                 <option value={1301}>Unichain Sepolia (1301)</option>
@@ -112,7 +112,7 @@ export function ConfigModal({ open, config, onClose, onSave }: ConfigModalProps)
                 placeholder={SUPPORTED_CHAINS[chainId].rpcUrl}
                 value={rpcUrl}
                 onChange={(e) => setRpcUrl(e.target.value)}
-                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs font-mono text-foreground focus:border-ring focus:outline-none"
+                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs font-mono text-foreground focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
               />
             </div>
           </div>
@@ -128,7 +128,7 @@ export function ConfigModal({ open, config, onClose, onSave }: ConfigModalProps)
               placeholder={`{\n  "chainId": 84532,\n  "hook": "0x...",\n  "league": "0x...",\n  "settler": "0x...",\n  "upkeepCheckData": "0x...",\n  "token0": "0x...",\n  "token1": "0x...",\n  "poolId": "0x..."\n}`}
               value={jsonInput}
               onChange={(e) => setJsonInput(e.target.value)}
-              className="w-full rounded-lg border border-border bg-background p-3 text-xs font-mono text-foreground focus:border-ring focus:outline-none"
+              className="w-full rounded-lg border border-border bg-background p-3 text-xs font-mono text-foreground focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
             />
           </div>
 

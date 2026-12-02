@@ -40,7 +40,7 @@ export function ChainlinkPanel({
             <Link2 className="h-4 w-4" aria-hidden="true" />
           </div>
           <div>
-            <h3 className="text-sm font-semibold text-foreground">
+            <h3 className="text-base font-display font-bold tracking-tight text-foreground">
               Chainlink Automation · EpochSettler
             </h3>
             <p className="text-xs text-muted-foreground">

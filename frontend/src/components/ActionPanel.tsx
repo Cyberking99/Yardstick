@@ -289,7 +289,7 @@ export function ActionPanel({
                   required
                   value={tickLower}
                   onChange={(e) => setTickLower(e.target.value)}
-                  className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm font-mono tabular-nums text-foreground focus:border-ring focus:outline-none"
+                  className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm font-mono tabular-nums text-foreground focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
                 />
               </div>
               <div>
@@ -303,7 +303,7 @@ export function ActionPanel({
                   required
                   value={tickUpper}
                   onChange={(e) => setTickUpper(e.target.value)}
-                  className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm font-mono tabular-nums text-foreground focus:border-ring focus:outline-none"
+                  className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm font-mono tabular-nums text-foreground focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
                 />
               </div>
             </div>
@@ -317,7 +317,7 @@ export function ActionPanel({
                   id="rebal-dir"
                   value={zeroForOne ? '0to1' : '1to0'}
                   onChange={(e) => setZeroForOne(e.target.value === '0to1')}
-                  className="w-full rounded-lg border border-border bg-background px-2.5 py-2 text-xs font-mono text-foreground focus:border-ring focus:outline-none"
+                  className="w-full rounded-lg border border-border bg-background px-2.5 py-2 text-xs font-mono text-foreground focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
                 >
                   <option value="0to1">
                     {token0Symbol} → {token1Symbol}
@@ -338,7 +338,7 @@ export function ActionPanel({
                   min="0"
                   value={swapAmountIn}
                   onChange={(e) => setSwapAmountIn(e.target.value)}
-                  className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm font-mono tabular-nums text-foreground focus:border-ring focus:outline-none"
+                  className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm font-mono tabular-nums text-foreground focus:border-ring focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
                 />
               </div>
             </div>

@@ -334,31 +334,30 @@ export function App() {
     <div className="min-h-screen bg-background text-foreground">
       {/* Header */}
       <header className="sticky top-0 z-30 border-b border-border bg-background/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3 sm:flex-nowrap sm:px-6">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-positive border border-positive-strong/30 text-positive-foreground">
               <Ruler className="h-5 w-5" aria-hidden="true" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-base font-bold tracking-tight text-foreground">Yardstick</span>
-                <span className="hidden sm:inline-block rounded border border-border bg-card px-1.5 py-0.5 text-[10px] font-mono text-muted-foreground">
+                <span className="font-display text-lg font-extrabold tracking-tight text-foreground">Yardstick</span>
+                <span className="hidden whitespace-nowrap rounded border border-border bg-card px-1.5 py-0.5 text-[10px] font-mono text-muted-foreground lg:inline-block">
                   Uniswap v4 · UHI11
                 </span>
               </div>
-              <p className="hidden md:block text-[11px] text-muted-foreground">
+              <p className="hidden lg:block text-[11px] text-muted-foreground">
                 Benchmarked Curator League · Paid only for beating passive LP
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            {/* Mode toggle */}
-            <div className="inline-flex rounded-lg border border-border bg-card p-0.5 text-xs">
+          {/* Mode toggle: own full-width row on phones */}
+          <div className="order-last flex w-full rounded-lg border border-border bg-card p-0.5 text-xs sm:order-none sm:ml-auto sm:w-auto">
               <button
                 type="button"
                 onClick={() => setMode('demo')}
-                className={`rounded-md px-2.5 py-1.5 font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring ${
+                className={`flex-1 whitespace-nowrap rounded-md px-2.5 py-2 font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring sm:flex-none sm:py-1.5 ${
                   mode === 'demo' ? 'bg-secondary text-foreground' : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
@@ -370,7 +369,7 @@ export function App() {
                   if (!config) setConfigOpen(true)
                   else setMode('live')
                 }}
-                className={`rounded-md px-2.5 py-1.5 font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring ${
+                className={`flex-1 whitespace-nowrap rounded-md px-2.5 py-2 font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring sm:flex-none sm:py-1.5 ${
                   mode === 'live'
                     ? 'bg-positive text-positive-foreground'
                     : 'text-muted-foreground hover:text-foreground'
@@ -378,7 +377,9 @@ export function App() {
               >
                 Live Onchain
               </button>
-            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
 
             <button
               type="button"
@@ -415,10 +416,11 @@ export function App() {
               type="button"
               onClick={wallet.connect}
               disabled={wallet.connecting}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-xs font-medium text-foreground hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex h-10 min-w-10 items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-xs font-medium text-foreground hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring sm:px-3"
+              aria-label={wallet.address ? `Wallet ${wallet.address}` : 'Connect wallet'}
             >
-              <Wallet className="h-3.5 w-3.5 text-positive-strong" aria-hidden="true" />
-              <span className="font-mono">
+              <Wallet className="h-4 w-4 text-positive-strong" aria-hidden="true" />
+              <span className="hidden whitespace-nowrap font-mono md:inline">
                 {wallet.address
                   ? shortAddress(wallet.address)
                   : wallet.connecting
@@ -431,6 +433,15 @@ export function App() {
       </header>
 
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 space-y-6">
+        <div className="pt-2 sm:pt-4">
+          <h1 className="font-display text-3xl font-extrabold leading-[1.02] tracking-tight text-foreground sm:text-5xl">
+            Paid only for beating the benchmark.
+          </h1>
+          <p className="mt-3 max-w-2xl text-sm text-muted-foreground sm:text-base">
+            Curators earn a performance fee only on returns above a passive LP in the same range. New deposits
+            follow the best alpha.
+          </p>
+        </div>
         {/* Demo Replay Banner */}
         {mode === 'demo' && (
           <section
@@ -502,7 +513,7 @@ export function App() {
               <Crown className="h-4 w-4 text-warning" aria-hidden="true" />
             </div>
             <div className="mt-2 flex items-baseline gap-2 font-mono tabular-nums">
-              <span className="text-xl font-bold text-foreground">
+              <span className="font-display text-xl font-bold tracking-tight text-foreground">
                 {leader ? `Vault #${leader.vaultId}` : '--'}
               </span>
               {leader && (
@@ -554,7 +565,7 @@ export function App() {
               <span>Network & Benchmark</span>
               <span className="h-2 w-2 rounded-full bg-positive-strong" aria-hidden="true" />
             </div>
-            <div className="mt-2 text-lg font-semibold text-foreground truncate">
+            <div className="mt-2 font-display text-lg font-bold tracking-tight text-foreground truncate">
               {mode === 'demo' ? 'Simulated Pool' : SUPPORTED_CHAINS[targetChainId].label}
             </div>
             <div className="mt-1 text-[11px] text-muted-foreground font-mono">

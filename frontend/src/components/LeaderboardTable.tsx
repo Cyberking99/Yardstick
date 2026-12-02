@@ -85,7 +85,7 @@ export function LeaderboardTable({
     <div className="rounded-xl border border-border bg-card/60 overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
         <div>
-          <h2 className="text-sm font-semibold text-foreground">Curator League Standings</h2>
+          <h2 className="text-base font-display font-bold tracking-tight text-foreground">Curator League Standings</h2>
           <p className="text-xs text-muted-foreground">
             Sorted onchain by <code className="font-mono text-foreground">alpha = vaultIndex / benchIndex</code>. New deposits route to #1.
           </p>
