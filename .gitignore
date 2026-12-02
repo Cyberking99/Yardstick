@@ -15,4 +15,6 @@ docs/
 .env
 
 # Node modules
-node_modules/.brand-preview/
+node_modules/
+.brand-preview/
+*.bak
