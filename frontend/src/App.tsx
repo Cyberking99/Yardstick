@@ -36,21 +36,30 @@ import {
   shortAddress,
   tickToPrice,
 } from './lib/format'
+import { DEFAULT_DEPLOYMENT } from './lib/deployment'
 
 const STORAGE_KEY = 'yardstick.deployment.v1'
 
 function loadSavedConfig(): DeploymentConfig | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    return raw ? (JSON.parse(raw) as DeploymentConfig) : null
+    return raw ? (JSON.parse(raw) as DeploymentConfig) : DEFAULT_DEPLOYMENT
   } catch {
-    return null
+    return DEFAULT_DEPLOYMENT
+  }
+}
+
+function hasSavedConfig(): boolean {
+  try {
+    return localStorage.getItem(STORAGE_KEY) !== null
+  } catch {
+    return false
   }
 }
 
 export function App() {
   const [config, setConfig] = useState<DeploymentConfig | null>(() => loadSavedConfig())
-  const [mode, setMode] = useState<'demo' | 'live'>(() => (loadSavedConfig() ? 'live' : 'demo'))
+  const [mode, setMode] = useState<'demo' | 'live'>(() => (hasSavedConfig() ? 'live' : 'demo'))
   const [configOpen, setConfigOpen] = useState(false)
 
   // Demo simulation state

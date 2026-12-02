@@ -71,7 +71,7 @@ export function ConfigModal({ open, config, onClose, onSave }: ConfigModalProps)
               Live Deployment Config
             </h2>
             <p className="text-xs text-zinc-400">
-              Paste the contents of <code className="font-mono">deployments/84532.json</code> from{' '}
+              Paste the contents of <code className="font-mono">deployments/&lt;chainId&gt;.json</code> from{' '}
               <code className="font-mono">01_SetupDemo.s.sol</code>.
             </p>
           </div>

@@ -21,6 +21,20 @@ A curator who rebalances poorly and locks in impermanent loss still gets paid, a
 - **Curator League.** Several curator vaults compete on the same pool. Each curator's measured performance against
   the benchmark is their reputation, and new deposits are routed toward the curators who beat it.
 
+## Live on Unichain Sepolia
+
+All contracts verified on Uniscan.
+
+| Contract | Address |
+| --- | --- |
+| YardstickHook | [`0xF372E71ACE1BaB6f6251934289035137B8ff1080`](https://sepolia.uniscan.xyz/address/0xF372E71ACE1BaB6f6251934289035137B8ff1080#code) |
+| CuratorLeague | [`0x713dE6CCBc9620F19593541A6d59817bdBb3DcA6`](https://sepolia.uniscan.xyz/address/0x713dE6CCBc9620F19593541A6d59817bdBb3DcA6#code) |
+| EpochSettler | [`0x62F3C7E91E19ed31945d3831a806Ce0114a2f905`](https://sepolia.uniscan.xyz/address/0x62F3C7E91E19ed31945d3831a806Ce0114a2f905#code) |
+| YDB (token0) | [`0x1Bdc8003359D7D6A9EFf0BCA14047c74C95693a3`](https://sepolia.uniscan.xyz/address/0x1Bdc8003359D7D6A9EFf0BCA14047c74C95693a3#code) |
+| YDA (token1) | [`0xFF562ACa245AA48662842EEF647e06Ce059f5BD4`](https://sepolia.uniscan.xyz/address/0xFF562ACa245AA48662842EEF647e06Ce059f5BD4#code) |
+
+Pool id `0xdfa17825a185e7f147e11709d2f9f8c30d490929f26f1893e21f57c9777abe76` (0.3% fee, tick spacing 60). Vault 1 charges a 20% performance fee and vault 2 charges 10%, both on a ±600-tick benchmark. Epoch 1 hour, TWAP window 5 minutes, minimum track record 1 hour.
+
 ## Status
 
 Work in progress for the UHI11 hookathon (Nov 16 to Dec 3, 2026).
