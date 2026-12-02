@@ -59,18 +59,18 @@ export function ConfigModal({ open, config, onClose, onSave }: ConfigModalProps)
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-labelledby="config-modal-title"
     >
-      <div className="w-full max-w-lg rounded-xl border border-zinc-800 bg-zinc-900 p-5 shadow-2xl space-y-4">
+      <div className="w-full max-w-lg rounded-xl border border-border bg-card p-5 shadow-2xl space-y-4">
         <div className="flex items-center justify-between">
           <div>
-            <h2 id="config-modal-title" className="text-base font-semibold text-zinc-100">
+            <h2 id="config-modal-title" className="text-base font-semibold text-foreground">
               Live Deployment Config
             </h2>
-            <p className="text-xs text-zinc-400">
+            <p className="text-xs text-muted-foreground">
               Paste the contents of <code className="font-mono">deployments/&lt;chainId&gt;.json</code> from{' '}
               <code className="font-mono">01_SetupDemo.s.sol</code>.
             </p>
@@ -78,7 +78,7 @@ export function ConfigModal({ open, config, onClose, onSave }: ConfigModalProps)
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 focus-visible:ring-2 focus-visible:ring-emerald-400"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
             aria-label="Close modal"
           >
             <X className="h-4 w-4" />
@@ -88,14 +88,14 @@ export function ConfigModal({ open, config, onClose, onSave }: ConfigModalProps)
         <form onSubmit={handleSubmit} className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="cfg-chain" className="block text-xs font-medium text-zinc-300 mb-1">
+              <label htmlFor="cfg-chain" className="block text-xs font-medium text-foreground mb-1">
                 Default Network
               </label>
               <select
                 id="cfg-chain"
                 value={chainId}
                 onChange={(e) => setChainId(Number(e.target.value) as SupportedChainId)}
-                className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 focus:border-emerald-400 focus:outline-none"
+                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground focus:border-ring focus:outline-none"
               >
                 <option value={84532}>Base Sepolia (84532)</option>
                 <option value={1301}>Unichain Sepolia (1301)</option>
@@ -103,7 +103,7 @@ export function ConfigModal({ open, config, onClose, onSave }: ConfigModalProps)
               </select>
             </div>
             <div>
-              <label htmlFor="cfg-rpc" className="block text-xs font-medium text-zinc-300 mb-1">
+              <label htmlFor="cfg-rpc" className="block text-xs font-medium text-foreground mb-1">
                 Custom RPC URL (optional)
               </label>
               <input
@@ -112,13 +112,13 @@ export function ConfigModal({ open, config, onClose, onSave }: ConfigModalProps)
                 placeholder={SUPPORTED_CHAINS[chainId].rpcUrl}
                 value={rpcUrl}
                 onChange={(e) => setRpcUrl(e.target.value)}
-                className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs font-mono text-zinc-100 focus:border-emerald-400 focus:outline-none"
+                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs font-mono text-foreground focus:border-ring focus:outline-none"
               />
             </div>
           </div>
 
           <div>
-            <label htmlFor="cfg-json" className="block text-xs font-medium text-zinc-300 mb-1">
+            <label htmlFor="cfg-json" className="block text-xs font-medium text-foreground mb-1">
               Deployment JSON
             </label>
             <textarea
@@ -128,12 +128,12 @@ export function ConfigModal({ open, config, onClose, onSave }: ConfigModalProps)
               placeholder={`{\n  "chainId": 84532,\n  "hook": "0x...",\n  "league": "0x...",\n  "settler": "0x...",\n  "upkeepCheckData": "0x...",\n  "token0": "0x...",\n  "token1": "0x...",\n  "poolId": "0x..."\n}`}
               value={jsonInput}
               onChange={(e) => setJsonInput(e.target.value)}
-              className="w-full rounded-lg border border-zinc-700 bg-zinc-950 p-3 text-xs font-mono text-zinc-100 focus:border-emerald-400 focus:outline-none"
+              className="w-full rounded-lg border border-border bg-background p-3 text-xs font-mono text-foreground focus:border-ring focus:outline-none"
             />
           </div>
 
           {err && (
-            <p className="text-xs text-rose-300 bg-rose-950/30 border border-rose-500/30 rounded-lg px-3 py-2">
+            <p className="text-xs text-negative bg-negative/10 border border-negative/30 rounded-lg px-3 py-2">
               {err}
             </p>
           )}
@@ -142,13 +142,13 @@ export function ConfigModal({ open, config, onClose, onSave }: ConfigModalProps)
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg border border-zinc-700 px-3.5 py-2 text-xs font-medium text-zinc-300 hover:bg-zinc-800"
+              className="rounded-lg border border-border px-3.5 py-2 text-xs font-medium text-foreground hover:bg-secondary"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="rounded-lg bg-emerald-500 px-4 py-2 text-xs font-semibold text-zinc-950 hover:bg-emerald-400 focus-visible:ring-2 focus-visible:ring-emerald-300"
+              className="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring"
             >
               Save & Connect Live
             </button>

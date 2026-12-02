@@ -7,9 +7,11 @@ import {
   Pause,
   Play,
   RefreshCw,
+  Moon,
   Ruler,
   Settings2,
   Shield,
+  Sun,
   Wallet,
 } from 'lucide-react'
 import { parseUnits } from 'viem'
@@ -18,6 +20,7 @@ import { AlphaChart } from './components/AlphaChart'
 import { ChainlinkPanel } from './components/ChainlinkPanel'
 import { ConfigModal } from './components/ConfigModal'
 import { LeaderboardTable } from './components/LeaderboardTable'
+import { useTheme } from './hooks/useTheme'
 import { useWallet } from './hooks/useWallet'
 import { useLiveYardstick } from './hooks/useYardstick'
 import {
@@ -58,6 +61,7 @@ function hasSavedConfig(): boolean {
 }
 
 export function App() {
+  const { theme, toggle: toggleTheme } = useTheme()
   const [config, setConfig] = useState<DeploymentConfig | null>(() => loadSavedConfig())
   const [mode, setMode] = useState<'demo' | 'live'>(() => (hasSavedConfig() ? 'live' : 'demo'))
   const [configOpen, setConfigOpen] = useState(false)
@@ -327,22 +331,22 @@ export function App() {
   const leaderDelta = formatAlphaDelta(leader?.alpha)
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100">
+    <div className="min-h-screen bg-background text-foreground">
       {/* Header */}
-      <header className="sticky top-0 z-30 border-b border-zinc-800/80 bg-zinc-950/90 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-border bg-background/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-400">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-positive border border-positive-strong/30 text-positive-foreground">
               <Ruler className="h-5 w-5" aria-hidden="true" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-base font-bold tracking-tight text-zinc-100">Yardstick</span>
-                <span className="hidden sm:inline-block rounded border border-zinc-800 bg-zinc-900 px-1.5 py-0.5 text-[10px] font-mono text-zinc-400">
+                <span className="text-base font-bold tracking-tight text-foreground">Yardstick</span>
+                <span className="hidden sm:inline-block rounded border border-border bg-card px-1.5 py-0.5 text-[10px] font-mono text-muted-foreground">
                   Uniswap v4 · UHI11
                 </span>
               </div>
-              <p className="hidden md:block text-[11px] text-zinc-400">
+              <p className="hidden md:block text-[11px] text-muted-foreground">
                 Benchmarked Curator League · Paid only for beating passive LP
               </p>
             </div>
@@ -350,12 +354,12 @@ export function App() {
 
           <div className="flex items-center gap-2">
             {/* Mode toggle */}
-            <div className="inline-flex rounded-lg border border-zinc-800 bg-zinc-900 p-0.5 text-xs">
+            <div className="inline-flex rounded-lg border border-border bg-card p-0.5 text-xs">
               <button
                 type="button"
                 onClick={() => setMode('demo')}
-                className={`rounded-md px-2.5 py-1.5 font-medium transition-colors focus-visible:ring-2 focus-visible:ring-emerald-400 ${
-                  mode === 'demo' ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-400 hover:text-zinc-200'
+                className={`rounded-md px-2.5 py-1.5 font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring ${
+                  mode === 'demo' ? 'bg-secondary text-foreground' : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
                 Demo Replay
@@ -366,10 +370,10 @@ export function App() {
                   if (!config) setConfigOpen(true)
                   else setMode('live')
                 }}
-                className={`rounded-md px-2.5 py-1.5 font-medium transition-colors focus-visible:ring-2 focus-visible:ring-emerald-400 ${
+                className={`rounded-md px-2.5 py-1.5 font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring ${
                   mode === 'live'
-                    ? 'bg-emerald-500/20 text-emerald-300'
-                    : 'text-zinc-400 hover:text-zinc-200'
+                    ? 'bg-positive text-positive-foreground'
+                    : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
                 Live Onchain
@@ -378,8 +382,17 @@ export function App() {
 
             <button
               type="button"
+              onClick={toggleTheme}
+              className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-card text-foreground hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring"
+              aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+            >
+              {theme === 'dark' ? <Sun className="h-4 w-4" aria-hidden="true" /> : <Moon className="h-4 w-4" aria-hidden="true" />}
+            </button>
+
+            <button
+              type="button"
               onClick={() => setConfigOpen(true)}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900 text-zinc-300 hover:bg-zinc-800 focus-visible:ring-2 focus-visible:ring-emerald-400"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-card text-foreground hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring"
               aria-label="Configure live deployment addresses"
               title="Configure deployment JSON"
             >
@@ -391,7 +404,7 @@ export function App() {
                 type="button"
                 onClick={live.refresh}
                 disabled={live.loading}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900 text-zinc-300 hover:bg-zinc-800 focus-visible:ring-2 focus-visible:ring-emerald-400"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-card text-foreground hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring"
                 aria-label="Refresh onchain data"
               >
                 <RefreshCw className={`h-4 w-4 ${live.loading ? 'animate-spin' : ''}`} />
@@ -402,9 +415,9 @@ export function App() {
               type="button"
               onClick={wallet.connect}
               disabled={wallet.connecting}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-xs font-medium text-zinc-100 hover:bg-zinc-800 focus-visible:ring-2 focus-visible:ring-emerald-400"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-xs font-medium text-foreground hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <Wallet className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+              <Wallet className="h-3.5 w-3.5 text-positive-strong" aria-hidden="true" />
               <span className="font-mono">
                 {wallet.address
                   ? shortAddress(wallet.address)
@@ -422,18 +435,18 @@ export function App() {
         {mode === 'demo' && (
           <section
             aria-label="Interactive demo replay"
-            className="rounded-xl border border-emerald-500/25 bg-gradient-to-r from-emerald-950/30 via-zinc-900/80 to-zinc-900/80 p-4"
+            className="rounded-xl border border-positive-strong/30 bg-gradient-to-r from-positive/40 via-card/80 to-card/80 p-4"
           >
             <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
               <div className="space-y-1">
-                <div className="flex items-center gap-2 text-xs font-mono text-emerald-400">
+                <div className="flex items-center gap-2 text-xs font-mono text-positive-strong">
                   <span>
                     DEMO REPLAY · STEP {demoStepIdx + 1} / {DEMO_STEPS.length}
                   </span>
-                  <span className="text-zinc-600">•</span>
+                  <span className="text-muted-foreground">•</span>
                   <span>{demoStep.title}</span>
                 </div>
-                <p className="text-xs sm:text-sm text-zinc-300 max-w-3xl">{demoStep.subtitle}</p>
+                <p className="text-xs sm:text-sm text-foreground max-w-3xl">{demoStep.subtitle}</p>
               </div>
 
               <div className="flex items-center gap-1.5 shrink-0">
@@ -444,7 +457,7 @@ export function App() {
                     setDemoStepIdx((i) => Math.max(0, i - 1))
                   }}
                   disabled={demoStepIdx === 0}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-700 bg-zinc-900 text-zinc-200 hover:bg-zinc-800 disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-emerald-400"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-card text-foreground hover:bg-secondary disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-ring"
                   aria-label="Previous demo step"
                 >
                   <ChevronLeft className="h-4 w-4" />
@@ -452,7 +465,7 @@ export function App() {
                 <button
                   type="button"
                   onClick={() => setPlaying((p) => !p)}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3.5 py-2 text-xs font-semibold text-zinc-950 hover:bg-emerald-400 focus-visible:ring-2 focus-visible:ring-emerald-300"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {playing ? (
                     <>
@@ -471,7 +484,7 @@ export function App() {
                     setDemoStepIdx((i) => Math.min(DEMO_STEPS.length - 1, i + 1))
                   }}
                   disabled={demoStepIdx === DEMO_STEPS.length - 1}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-700 bg-zinc-900 text-zinc-200 hover:bg-zinc-800 disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-emerald-400"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-card text-foreground hover:bg-secondary disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-ring"
                   aria-label="Next demo step"
                 >
                   <ChevronRight className="h-4 w-4" />
@@ -483,68 +496,68 @@ export function App() {
 
         {/* KPI Strip */}
         <section aria-label="Protocol metrics" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-          <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
-            <div className="flex items-center justify-between text-xs text-zinc-400">
+          <div className="rounded-xl border border-border bg-card/60 p-4">
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
               <span>League Leader</span>
-              <Crown className="h-4 w-4 text-amber-400" aria-hidden="true" />
+              <Crown className="h-4 w-4 text-warning" aria-hidden="true" />
             </div>
             <div className="mt-2 flex items-baseline gap-2 font-mono tabular-nums">
-              <span className="text-xl font-bold text-zinc-100">
+              <span className="text-xl font-bold text-foreground">
                 {leader ? `Vault #${leader.vaultId}` : '--'}
               </span>
               {leader && (
                 <span
                   className={`text-xs font-semibold ${
-                    leaderDelta.positive ? 'text-emerald-400' : 'text-zinc-400'
+                    leaderDelta.positive ? 'text-positive-strong' : 'text-muted-foreground'
                   }`}
                 >
                   {formatRatio(leader.alpha)} ({leaderDelta.text})
                 </span>
               )}
             </div>
-            <div className="mt-1 text-[11px] text-zinc-500">
+            <div className="mt-1 text-[11px] text-muted-foreground">
               Receives all routed deposits via CuratorLeague
             </div>
           </div>
 
-          <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
-            <div className="flex items-center justify-between text-xs text-zinc-400">
+          <div className="rounded-xl border border-border bg-card/60 p-4">
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
               <span>Onchain TWAP Mark</span>
-              <Activity className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+              <Activity className="h-4 w-4 text-positive-strong" aria-hidden="true" />
             </div>
             <div className="mt-2 flex items-baseline gap-2 font-mono tabular-nums">
-              <span className="text-xl font-bold text-zinc-100">
+              <span className="text-xl font-bold text-foreground">
                 {formatPrice(tickToPrice(twapTick))}
               </span>
-              <span className="text-xs text-zinc-400">tick {twapTick}</span>
+              <span className="text-xs text-muted-foreground">tick {twapTick}</span>
             </div>
-            <div className="mt-1 text-[11px] text-zinc-500">
+            <div className="mt-1 text-[11px] text-muted-foreground">
               Recorded in beforeSwap · resists same-block push
             </div>
           </div>
 
-          <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
-            <div className="flex items-center justify-between text-xs text-zinc-400">
+          <div className="rounded-xl border border-border bg-card/60 p-4">
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
               <span>League TVL ({token1Symbol} eq.)</span>
-              <Shield className="h-4 w-4 text-zinc-400" aria-hidden="true" />
+              <Shield className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
             </div>
-            <div className="mt-2 font-mono tabular-nums text-xl font-bold text-zinc-100">
+            <div className="mt-2 font-mono tabular-nums text-xl font-bold text-foreground">
               {formatTokenAmount(totalTvlToken1)} {token1Symbol}
             </div>
-            <div className="mt-1 text-[11px] text-zinc-500">
+            <div className="mt-1 text-[11px] text-muted-foreground">
               {vaults.length} active vault{vaults.length === 1 ? '' : 's'} · ERC-6909 shares
             </div>
           </div>
 
-          <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
-            <div className="flex items-center justify-between text-xs text-zinc-400">
+          <div className="rounded-xl border border-border bg-card/60 p-4">
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
               <span>Network & Benchmark</span>
-              <span className="h-2 w-2 rounded-full bg-emerald-400" aria-hidden="true" />
+              <span className="h-2 w-2 rounded-full bg-positive-strong" aria-hidden="true" />
             </div>
-            <div className="mt-2 text-lg font-semibold text-zinc-100 truncate">
+            <div className="mt-2 text-lg font-semibold text-foreground truncate">
               {mode === 'demo' ? 'Simulated Pool' : SUPPORTED_CHAINS[targetChainId].label}
             </div>
-            <div className="mt-1 text-[11px] text-zinc-500 font-mono">
+            <div className="mt-1 text-[11px] text-muted-foreground font-mono">
               {token0Symbol}/{token1Symbol} · 0.30% static fee
             </div>
           </div>
@@ -599,37 +612,37 @@ export function App() {
 
             {/* Selected Vault Audit / Benchmark Guarantees Card */}
             {selectedVault && (
-              <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-2.5 text-xs">
+              <div className="rounded-xl border border-border bg-card/60 p-4 space-y-2.5 text-xs">
                 <div className="flex items-center justify-between">
-                  <span className="font-semibold text-zinc-200">
+                  <span className="font-semibold text-foreground">
                     Vault #{selectedVault.vaultId} Benchmark Proof
                   </span>
-                  <span className="font-mono text-[11px] text-zinc-400">
+                  <span className="font-mono text-[11px] text-muted-foreground">
                     Dust L = {selectedVault.dustLiquidity}
                   </span>
                 </div>
                 <dl className="grid grid-cols-2 gap-2 font-mono tabular-nums">
-                  <div className="rounded-lg bg-zinc-950/60 p-2 border border-zinc-800/80">
-                    <dt className="text-[10px] text-zinc-400 font-sans">Benchmark Range</dt>
-                    <dd className="text-zinc-200 mt-0.5">
+                  <div className="rounded-lg bg-background/60 p-2 border border-border">
+                    <dt className="text-[10px] text-muted-foreground font-sans">Benchmark Range</dt>
+                    <dd className="text-foreground mt-0.5">
                       [{selectedVault.benchLower}, {selectedVault.benchUpper}]
                     </dd>
                   </div>
-                  <div className="rounded-lg bg-zinc-950/60 p-2 border border-zinc-800/80">
-                    <dt className="text-[10px] text-zinc-400 font-sans">High-Water Mark</dt>
-                    <dd className="text-zinc-200 mt-0.5">
+                  <div className="rounded-lg bg-background/60 p-2 border border-border">
+                    <dt className="text-[10px] text-muted-foreground font-sans">High-Water Mark</dt>
+                    <dd className="text-foreground mt-0.5">
                       {formatRatio(selectedVault.highWaterMark)}
                     </dd>
                   </div>
-                  <div className="rounded-lg bg-zinc-950/60 p-2 border border-zinc-800/80">
-                    <dt className="text-[10px] text-zinc-400 font-sans">NAV / Share</dt>
-                    <dd className="text-zinc-200 mt-0.5">
+                  <div className="rounded-lg bg-background/60 p-2 border border-border">
+                    <dt className="text-[10px] text-muted-foreground font-sans">NAV / Share</dt>
+                    <dd className="text-foreground mt-0.5">
                       {formatPrice(selectedVault.navPerShare)} {token1Symbol}
                     </dd>
                   </div>
-                  <div className="rounded-lg bg-zinc-950/60 p-2 border border-zinc-800/80">
-                    <dt className="text-[10px] text-zinc-400 font-sans">Total Supply</dt>
-                    <dd className="text-zinc-200 mt-0.5">
+                  <div className="rounded-lg bg-background/60 p-2 border border-border">
+                    <dt className="text-[10px] text-muted-foreground font-sans">Total Supply</dt>
+                    <dd className="text-foreground mt-0.5">
                       {formatTokenAmount(selectedVault.totalSupply)} sh
                     </dd>
                   </div>

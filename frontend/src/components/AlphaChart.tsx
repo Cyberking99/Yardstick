@@ -46,23 +46,23 @@ export function AlphaChart({ history, currentStep }: AlphaChartProps) {
   const yTicks = [1.06, 1.03, 1.0, 0.97, 0.94]
 
   return (
-    <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
+    <div className="rounded-xl border border-border bg-card/60 p-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-sm font-semibold text-zinc-100">
+          <h2 className="text-sm font-semibold text-foreground">
             Alpha vs. Passive Benchmark
           </h2>
-          <p className="text-xs text-zinc-400">
+          <p className="text-xs text-muted-foreground">
             1.0000x = matched passive LP in the same range (IL + fees included)
           </p>
         </div>
         <div className="flex items-center gap-4 text-xs font-mono tabular-nums">
-          <span className="flex items-center gap-1.5 text-emerald-400">
-            <span className="h-2 w-2 rounded-full bg-emerald-400" aria-hidden="true" />
+          <span className="flex items-center gap-1.5 text-positive-strong">
+            <span className="h-2 w-2 rounded-full bg-positive-strong" aria-hidden="true" />
             Vault #1 {formatRatio(v1Alpha)} ({v1Delta.text})
           </span>
-          <span className="flex items-center gap-1.5 text-rose-400">
-            <span className="h-2 w-2 rounded-full bg-rose-400" aria-hidden="true" />
+          <span className="flex items-center gap-1.5 text-negative">
+            <span className="h-2 w-2 rounded-full bg-negative" aria-hidden="true" />
             Vault #2 {formatRatio(v2Alpha)} ({v2Delta.text})
           </span>
         </div>
@@ -85,7 +85,7 @@ export function AlphaChart({ history, currentStep }: AlphaChartProps) {
                 x2={width - padR}
                 y1={y}
                 y2={y}
-                stroke={isBench ? '#a1a1aa' : '#27272a'}
+                stroke={isBench ? "var(--color-muted-foreground)" : "var(--color-border)"}
                 strokeWidth={isBench ? 1.25 : 1}
                 strokeDasharray={isBench ? '4 4' : undefined}
               />
@@ -93,7 +93,7 @@ export function AlphaChart({ history, currentStep }: AlphaChartProps) {
                 x={padL - 8}
                 y={y + 3.5}
                 textAnchor="end"
-                className="fill-zinc-400 text-[10px] font-mono tabular-nums"
+                className="fill-muted-foreground text-[10px] font-mono tabular-nums"
               >
                 {tick.toFixed(2)}x
               </text>
@@ -106,7 +106,7 @@ export function AlphaChart({ history, currentStep }: AlphaChartProps) {
           x={width - padR}
           y={yFor(1.0) - 5}
           textAnchor="end"
-          className="fill-zinc-400 text-[10px] font-mono"
+          className="fill-muted-foreground text-[10px] font-mono"
         >
           Passive Benchmark (1.00x)
         </text>
@@ -119,7 +119,7 @@ export function AlphaChart({ history, currentStep }: AlphaChartProps) {
             y={height - 6}
             textAnchor="middle"
             className={`text-[10px] font-mono ${
-              i === currentStep ? 'fill-zinc-100 font-semibold' : 'fill-zinc-500'
+              i === currentStep ? 'fill-foreground font-semibold' : 'fill-muted-foreground'
             }`}
           >
             {pt.label}
@@ -130,7 +130,7 @@ export function AlphaChart({ history, currentStep }: AlphaChartProps) {
         <path
           d={buildPath(2)}
           fill="none"
-          stroke="#fb7185"
+          stroke="var(--color-negative)"
           strokeWidth={2}
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -140,7 +140,7 @@ export function AlphaChart({ history, currentStep }: AlphaChartProps) {
         <path
           d={buildPath(1)}
           fill="none"
-          stroke="#34d399"
+          stroke="var(--color-positive-strong)"
           strokeWidth={2.25}
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -153,13 +153,13 @@ export function AlphaChart({ history, currentStep }: AlphaChartProps) {
               cx={xFor(i)}
               cy={yFor(pt.vaults[2]?.alpha ?? 1)}
               r={i === visible.length - 1 ? 4 : 2.5}
-              fill="#fb7185"
+              fill="var(--color-negative)"
             />
             <circle
               cx={xFor(i)}
               cy={yFor(pt.vaults[1]?.alpha ?? 1)}
               r={i === visible.length - 1 ? 4.5 : 2.5}
-              fill="#34d399"
+              fill="var(--color-positive-strong)"
             />
           </g>
         ))}

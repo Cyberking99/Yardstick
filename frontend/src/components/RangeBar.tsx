@@ -29,33 +29,33 @@ export function RangeBar({
 
   return (
     <div className="w-40 space-y-1">
-      <div className="relative h-3 rounded bg-zinc-800/90 overflow-hidden">
+      <div className="relative h-3 rounded bg-secondary/90 overflow-hidden">
         {/* Fixed benchmark range */}
         <div
-          className="absolute top-0 bottom-0 border border-dashed border-zinc-500/70 bg-zinc-700/30"
+          className="absolute top-0 bottom-0 border border-dashed border-muted-foreground/50 bg-accent/30"
           style={{ left: `${benchL}%`, width: `${benchW}%` }}
           title={`Benchmark: [${benchLower}, ${benchUpper}]`}
         />
         {/* Active curator range */}
         <div
           className={`absolute top-0.5 bottom-0.5 rounded-xs ${
-            inRange ? 'bg-emerald-500/70' : 'bg-rose-500/60'
+            inRange ? 'bg-positive' : 'bg-negative/60'
           }`}
           style={{ left: `${activeL}%`, width: `${activeW}%` }}
           title={`Active: [${tickLower}, ${tickUpper}]`}
         />
         {/* Current TWAP tick */}
         <div
-          className="absolute top-0 bottom-0 w-0.5 bg-zinc-100"
+          className="absolute top-0 bottom-0 w-0.5 bg-foreground"
           style={{ left: `${twapPos}%` }}
           title={`TWAP tick: ${twapTick}`}
         />
       </div>
-      <div className="flex items-center justify-between text-[10px] font-mono tabular-nums text-zinc-400">
+      <div className="flex items-center justify-between text-[10px] font-mono tabular-nums text-muted-foreground">
         <span>
           [{tickLower}, {tickUpper}]
         </span>
-        <span className={inRange ? 'text-emerald-400' : 'text-rose-400'}>
+        <span className={inRange ? 'text-positive-strong' : 'text-negative'}>
           {inRange ? 'In range' : 'Out'}
         </span>
       </div>

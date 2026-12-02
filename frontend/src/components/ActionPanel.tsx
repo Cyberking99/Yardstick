@@ -67,12 +67,12 @@ export function ActionPanel({
     twapTick < parsedUpper
 
   return (
-    <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 overflow-hidden flex flex-col">
+    <div className="rounded-xl border border-border bg-card/60 overflow-hidden flex flex-col">
       {/* Tab bar */}
       <div
         role="tablist"
         aria-label="Vault actions"
-        className="grid grid-cols-3 border-b border-zinc-800 bg-zinc-950/40"
+        className="grid grid-cols-3 border-b border-border bg-background/40"
       >
         {(
           [
@@ -89,10 +89,10 @@ export function ActionPanel({
               role="tab"
               aria-selected={active}
               onClick={() => setTab(id)}
-              className={`flex items-center justify-center gap-1.5 py-3 px-2 text-xs font-medium transition-colors border-b-2 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-400 ${
+              className={`flex items-center justify-center gap-1.5 py-3 px-2 text-xs font-medium transition-colors border-b-2 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${
                 active
-                  ? 'border-emerald-400 text-zinc-100 bg-zinc-900/80'
-                  : 'border-transparent text-zinc-400 hover:text-zinc-200'
+                  ? 'border-primary text-foreground bg-card/80'
+                  : 'border-transparent text-muted-foreground hover:text-foreground'
               }`}
             >
               <Icon className="h-3.5 w-3.5" aria-hidden="true" />
@@ -111,17 +111,17 @@ export function ActionPanel({
               onRouteDeposit(amount0, amount1)
             }}
           >
-            <div className="rounded-lg border border-emerald-500/25 bg-emerald-950/20 p-3 space-y-1">
+            <div className="rounded-lg border border-positive-strong/30 bg-positive/30 p-3 space-y-1">
               <div className="flex items-center justify-between text-xs">
-                <span className="inline-flex items-center gap-1.5 font-medium text-emerald-300">
-                  <Crown className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
+                <span className="inline-flex items-center gap-1.5 font-medium text-positive-strong">
+                  <Crown className="h-3.5 w-3.5 text-warning" aria-hidden="true" />
                   League Router Destination
                 </span>
-                <span className="font-mono tabular-nums text-emerald-300">
+                <span className="font-mono tabular-nums text-positive-strong">
                   {leader ? `${formatRatio(leader.alpha)} (${leaderDelta.text})` : '--'}
                 </span>
               </div>
-              <p className="text-xs text-zinc-300">
+              <p className="text-xs text-foreground">
                 {leader
                   ? `CuratorLeague.deposit() will route new liquidity to ${leader.name} and refund unused tokens.`
                   : 'No eligible vault yet — vaults must pass the minimum track record.'}
@@ -132,7 +132,7 @@ export function ActionPanel({
               <div>
                 <label
                   htmlFor="route-amount0"
-                  className="block text-xs font-medium text-zinc-300 mb-1"
+                  className="block text-xs font-medium text-foreground mb-1"
                 >
                   Max {token0Symbol}
                 </label>
@@ -144,14 +144,14 @@ export function ActionPanel({
                   required
                   value={amount0}
                   onChange={(e) => setAmount0(e.target.value)}
-                  className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2.5 text-sm font-mono tabular-nums text-zinc-100 focus:border-emerald-400 focus:outline-none focus:ring-1 focus:ring-emerald-400"
+                  className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm font-mono tabular-nums text-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="route-amount1"
-                  className="block text-xs font-medium text-zinc-300 mb-1"
+                  className="block text-xs font-medium text-foreground mb-1"
                 >
                   Max {token1Symbol}
                 </label>
@@ -163,7 +163,7 @@ export function ActionPanel({
                   required
                   value={amount1}
                   onChange={(e) => setAmount1(e.target.value)}
-                  className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2.5 text-sm font-mono tabular-nums text-zinc-100 focus:border-emerald-400 focus:outline-none focus:ring-1 focus:ring-emerald-400"
+                  className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm font-mono tabular-nums text-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
                 />
               </div>
             </div>
@@ -171,7 +171,7 @@ export function ActionPanel({
             <button
               type="submit"
               disabled={!leader || txBusy || (mode === 'live' && !walletAddress)}
-              className="w-full rounded-lg bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-zinc-950 hover:bg-emerald-400 disabled:opacity-40 disabled:cursor-not-allowed focus-visible:ring-2 focus-visible:ring-emerald-300"
+              className="w-full rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-40 disabled:cursor-not-allowed focus-visible:ring-2 focus-visible:ring-ring"
             >
               {txBusy
                 ? 'Submitting…'
@@ -192,16 +192,16 @@ export function ActionPanel({
               if (targetVault) onWithdraw(targetVault.vaultId, withdrawShares)
             }}
           >
-            <div className="rounded-lg border border-zinc-800 bg-zinc-950/60 p-3 flex items-center justify-between text-xs">
+            <div className="rounded-lg border border-border bg-background/60 p-3 flex items-center justify-between text-xs">
               <div>
-                <div className="text-zinc-400">Selected Vault</div>
-                <div className="font-medium text-zinc-100 mt-0.5">
+                <div className="text-muted-foreground">Selected Vault</div>
+                <div className="font-medium text-foreground mt-0.5">
                   {targetVault ? targetVault.name : 'Select a vault from the table'}
                 </div>
               </div>
               <div className="text-right font-mono tabular-nums">
-                <div className="text-zinc-400">Your ERC-6909 Shares</div>
-                <div className="text-zinc-100 mt-0.5">
+                <div className="text-muted-foreground">Your ERC-6909 Shares</div>
+                <div className="text-foreground mt-0.5">
                   {targetVault ? formatTokenAmount(targetVault.userShares) : '--'}
                 </div>
               </div>
@@ -209,14 +209,14 @@ export function ActionPanel({
 
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label htmlFor="withdraw-shares" className="text-xs font-medium text-zinc-300">
+                <label htmlFor="withdraw-shares" className="text-xs font-medium text-foreground">
                   Shares to Burn
                 </label>
                 {targetVault && targetVault.userShares > 0 && (
                   <button
                     type="button"
                     onClick={() => setWithdrawShares(String(targetVault.userShares))}
-                    className="text-[11px] font-mono text-emerald-400 hover:text-emerald-300"
+                    className="text-[11px] font-mono text-positive-strong hover:text-positive-strong"
                   >
                     Max
                   </button>
@@ -230,11 +230,11 @@ export function ActionPanel({
                 required
                 value={withdrawShares}
                 onChange={(e) => setWithdrawShares(e.target.value)}
-                className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2.5 text-sm font-mono tabular-nums text-zinc-100 focus:border-emerald-400 focus:outline-none focus:ring-1 focus:ring-emerald-400"
+                className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm font-mono tabular-nums text-foreground focus:border-ring focus:outline-none focus:ring-1 focus:ring-ring"
               />
             </div>
 
-            <p className="text-[11px] text-zinc-400 leading-relaxed">
+            <p className="text-[11px] text-muted-foreground leading-relaxed">
               Burns ERC-6909 vault shares for a pro-rata slice of active liquidity, collected swap
               fees, and idle tokens. Benchmark dust (<code className="font-mono">1e9</code>) is
               never touched.
@@ -243,7 +243,7 @@ export function ActionPanel({
             <button
               type="submit"
               disabled={!targetVault || txBusy || (mode === 'live' && !walletAddress)}
-              className="w-full rounded-lg bg-zinc-100 px-4 py-2.5 text-sm font-semibold text-zinc-950 hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed focus-visible:ring-2 focus-visible:ring-emerald-400"
+              className="w-full rounded-lg bg-foreground px-4 py-2.5 text-sm font-semibold text-background hover:bg-foreground/90 disabled:opacity-40 disabled:cursor-not-allowed focus-visible:ring-2 focus-visible:ring-ring"
             >
               {txBusy
                 ? 'Withdrawing…'
@@ -264,14 +264,14 @@ export function ActionPanel({
               }
             }}
           >
-            <div className="rounded-lg border border-zinc-800 bg-zinc-950/60 p-3 text-xs space-y-1">
+            <div className="rounded-lg border border-border bg-background/60 p-3 text-xs space-y-1">
               <div className="flex items-center justify-between">
-                <span className="text-zinc-400">Curator Control</span>
-                <span className="font-mono tabular-nums text-zinc-200">
+                <span className="text-muted-foreground">Curator Control</span>
+                <span className="font-mono tabular-nums text-foreground">
                   TWAP tick: {twapTick}
                 </span>
               </div>
-              <p className="text-[11px] text-zinc-400">
+              <p className="text-[11px] text-muted-foreground">
                 New range must contain TWAP tick (spacing 60). Spot must stay within ±200 ticks of
                 TWAP. Benchmark range never moves.
               </p>
@@ -279,7 +279,7 @@ export function ActionPanel({
 
             <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label htmlFor="rebal-lower" className="block text-xs font-medium text-zinc-300 mb-1">
+                <label htmlFor="rebal-lower" className="block text-xs font-medium text-foreground mb-1">
                   New Tick Lower
                 </label>
                 <input
@@ -289,11 +289,11 @@ export function ActionPanel({
                   required
                   value={tickLower}
                   onChange={(e) => setTickLower(e.target.value)}
-                  className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm font-mono tabular-nums text-zinc-100 focus:border-emerald-400 focus:outline-none"
+                  className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm font-mono tabular-nums text-foreground focus:border-ring focus:outline-none"
                 />
               </div>
               <div>
-                <label htmlFor="rebal-upper" className="block text-xs font-medium text-zinc-300 mb-1">
+                <label htmlFor="rebal-upper" className="block text-xs font-medium text-foreground mb-1">
                   New Tick Upper
                 </label>
                 <input
@@ -303,21 +303,21 @@ export function ActionPanel({
                   required
                   value={tickUpper}
                   onChange={(e) => setTickUpper(e.target.value)}
-                  className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm font-mono tabular-nums text-zinc-100 focus:border-emerald-400 focus:outline-none"
+                  className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm font-mono tabular-nums text-foreground focus:border-ring focus:outline-none"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label htmlFor="rebal-dir" className="block text-xs font-medium text-zinc-300 mb-1">
+                <label htmlFor="rebal-dir" className="block text-xs font-medium text-foreground mb-1">
                   Swap Direction
                 </label>
                 <select
                   id="rebal-dir"
                   value={zeroForOne ? '0to1' : '1to0'}
                   onChange={(e) => setZeroForOne(e.target.value === '0to1')}
-                  className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-2 text-xs font-mono text-zinc-100 focus:border-emerald-400 focus:outline-none"
+                  className="w-full rounded-lg border border-border bg-background px-2.5 py-2 text-xs font-mono text-foreground focus:border-ring focus:outline-none"
                 >
                   <option value="0to1">
                     {token0Symbol} → {token1Symbol}
@@ -328,7 +328,7 @@ export function ActionPanel({
                 </select>
               </div>
               <div>
-                <label htmlFor="rebal-swap" className="block text-xs font-medium text-zinc-300 mb-1">
+                <label htmlFor="rebal-swap" className="block text-xs font-medium text-foreground mb-1">
                   Swap Amount In
                 </label>
                 <input
@@ -338,14 +338,14 @@ export function ActionPanel({
                   min="0"
                   value={swapAmountIn}
                   onChange={(e) => setSwapAmountIn(e.target.value)}
-                  className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm font-mono tabular-nums text-zinc-100 focus:border-emerald-400 focus:outline-none"
+                  className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm font-mono tabular-nums text-foreground focus:border-ring focus:outline-none"
                 />
               </div>
             </div>
 
             {!rangeValid && (
-              <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-950/20 p-2.5 text-[11px] text-amber-200">
-                <ShieldAlert className="h-4 w-4 shrink-0 text-amber-400 mt-0.5" aria-hidden="true" />
+              <div className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 p-2.5 text-[11px] text-warning">
+                <ShieldAlert className="h-4 w-4 shrink-0 text-warning mt-0.5" aria-hidden="true" />
                 <span>
                   Ticks must be multiples of 60 and contain current TWAP tick ({twapTick}).
                 </span>
@@ -355,7 +355,7 @@ export function ActionPanel({
             <button
               type="submit"
               disabled={!targetVault || !rangeValid || txBusy || (mode === 'live' && !walletAddress)}
-              className="w-full rounded-lg bg-zinc-100 px-4 py-2.5 text-sm font-semibold text-zinc-950 hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed focus-visible:ring-2 focus-visible:ring-emerald-400"
+              className="w-full rounded-lg bg-foreground px-4 py-2.5 text-sm font-semibold text-background hover:bg-foreground/90 disabled:opacity-40 disabled:cursor-not-allowed focus-visible:ring-2 focus-visible:ring-ring"
             >
               {txBusy
                 ? 'Rebalancing…'
@@ -371,8 +371,8 @@ export function ActionPanel({
             role="status"
             className={`rounded-lg border px-3 py-2.5 text-xs leading-snug ${
               txStatus.kind === 'ok'
-                ? 'border-emerald-500/30 bg-emerald-950/30 text-emerald-200'
-                : 'border-rose-500/30 bg-rose-950/30 text-rose-200'
+                ? 'border-positive-strong/30 bg-positive/40 text-positive-strong'
+                : 'border-negative/30 bg-negative/10 text-negative'
             }`}
           >
             {txStatus.message}
