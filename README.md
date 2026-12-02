@@ -23,6 +23,8 @@ A curator who rebalances poorly and locks in impermanent loss still gets paid, a
 
 ## Live on Unichain Sepolia
 
+**App:** https://cyberking99.github.io/Yardstick/ (opens in demo mode; switch to Live to read these contracts)
+
 All contracts verified on Uniscan.
 
 | Contract | Address |
