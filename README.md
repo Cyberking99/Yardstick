@@ -37,6 +37,22 @@ All contracts verified on Uniscan.
 
 Pool id `0xdfa17825a185e7f147e11709d2f9f8c30d490929f26f1893e21f57c9777abe76` (0.3% fee, tick spacing 60). Vault 1 charges a 20% performance fee and vault 2 charges 10%, both on a ±600-tick benchmark. Epoch 1 hour, TWAP window 5 minutes, minimum track record 1 hour.
 
+### Live track record
+
+`script/04_DemoActivity.s.sol` gave the deployment real history. Vault 1's curator narrowed its range to ±120 ticks ([rebalance tx](https://sepolia.uniscan.xyz/tx/0x4643abe9e7c532ecb0f5cc9036be45cc14dfab34c3a245a198d0c400ddef8384)), 200 swaps generated fees, and `EpochSettler.performUpkeep` settled the epoch ([settle tx](https://sepolia.uniscan.xyz/tx/0x773a1602ecf532ad1b64d995e13cec00552053e5b383cda88ce08bd59c60aeb2)), the same call Chainlink Automation makes.
+
+| Vault | Range | Vault return | Benchmark return | Alpha (after fee) |
+| --- | --- | --- | --- | --- |
+| 1 (20% fee) | ±120 | +1.80% | +0.43% | 1.0136, league leader |
+| 2 (10% fee) | ±600 (same as benchmark) | +0.43% | +0.43% | 1.0000 |
+
+The narrow range earned more fees per unit of value than the passive benchmark, so only vault 1's curator was paid a performance fee.
+
+```shell
+forge script script/04_DemoActivity.s.sol --rpc-url https://sepolia.unichain.org --broadcast
+# env: ROUND_TRIPS (20), SWAP_AMOUNT (3e18), REBALANCE (true), SETTLE (true), NARROW_TICKS (120)
+```
+
 ## Status
 
 Work in progress for the UHI11 hookathon (Nov 16 to Dec 3, 2026).
